@@ -1,61 +1,69 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+import { useAuth } from '@/context/auth-context';
 
 export default function HomeScreen() {
+  const { authSource, logout, user } = useAuth();
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.header}>
+            <View style={styles.headerText}>
+              <ThemedText type="subtitle">Hola, {user?.nombre || user?.nickName}</ThemedText>
+              <ThemedText themeColor="textSecondary">
+                Sesion {authSource === 'local' ? 'local' : 'validada con SIGMA'}
+              </ThemedText>
+            </View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+            <Pressable
+              onPress={logout}
+              style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
+              <ThemedText type="smallBold" style={styles.logoutText}>
+                Cerrar sesion
+              </ThemedText>
+            </Pressable>
+          </View>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+          <View style={styles.summaryGrid}>
+            <ThemedView type="backgroundElement" style={styles.summaryItem}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Usuario
+              </ThemedText>
+              <ThemedText type="smallBold">{user?.nickName}</ThemedText>
+            </ThemedView>
 
-        {Platform.OS === 'web' && <WebBadge />}
+            <ThemedView type="backgroundElement" style={styles.summaryItem}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Estado
+              </ThemedText>
+              <ThemedText type="smallBold">{user?.estado}</ThemedText>
+            </ThemedView>
+
+            <ThemedView type="backgroundElement" style={styles.summaryItem}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Correo
+              </ThemedText>
+              <ThemedText type="smallBold">{user?.correo || 'Sin correo'}</ThemedText>
+            </ThemedView>
+          </View>
+
+          <ThemedView type="backgroundElement" style={styles.notice}>
+            <View style={styles.noticeMark} />
+            <View style={styles.noticeText}>
+              <ThemedText type="smallBold">Copia local activa</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Cuando SIGMA no responda, esta sesion y las credenciales guardadas permitiran entrar
+                desde este dispositivo.
+              </ThemedText>
+            </View>
+          </ThemedView>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -64,35 +72,64 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
+  content: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.five,
+    paddingBottom: BottomTabInset + Spacing.four,
     gap: Spacing.four,
   },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: Spacing.three,
-    alignSelf: 'stretch',
+  },
+  headerText: {
+    flex: 1,
+    gap: Spacing.one,
+  },
+  logout: {
+    minHeight: 40,
+    borderRadius: Spacing.two,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#243B53',
+  },
+  logoutText: {
+    color: '#ffffff',
+  },
+  summaryGrid: {
+    gap: Spacing.three,
+  },
+  summaryItem: {
+    borderRadius: Spacing.two,
+    padding: Spacing.three,
+    gap: Spacing.one,
+  },
+  notice: {
+    borderRadius: Spacing.two,
+    padding: Spacing.three,
+    flexDirection: 'row',
+    gap: Spacing.three,
+  },
+  noticeMark: {
+    width: 4,
+    borderRadius: 2,
+    backgroundColor: '#116B5F',
+  },
+  noticeText: {
+    flex: 1,
+    gap: Spacing.one,
+  },
+  pressed: {
+    opacity: 0.8,
   },
 });

@@ -34,8 +34,14 @@
             "imageWidth": 76
           }
         }
-      ]
+      ],
+      "expo-sqlite",
+      "expo-secure-store"
     ],
+    "extra": {
+      "sigmappApiBaseUrl": "https://localhost:44310/api",
+      "sigmappApiSecret": "+PF3q3aT4hR0m+svt+WUFZf5LOmsoUEl+7CB1d+w9nA6LG+dTv85ddh1Yo5ghMxs"
+    },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
