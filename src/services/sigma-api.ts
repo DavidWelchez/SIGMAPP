@@ -10,29 +10,63 @@ type SigmaAppConfig = {
 };
 
 type RemoteLoginResult =
-  | { status: 'success'; user: SigmaUser }
+  | { status: 'success'; user: SigmaUser; token: string; tokenExpiresAt: string }
   | { status: 'invalid'; message: string }
   | { status: 'unavailable'; message: string };
 
 const LOGIN_TIMEOUT_MS = 10000;
+const DEFAULT_API_BASE_URL = 'https://localhost:44310/api';
 const DEFAULT_API_SECRET =
   '+PF3q3aT4hR0m+svt+WUFZf5LOmsoUEl+7CB1d+w9nA6LG+dTv85ddh1Yo5ghMxs';
 
-function getApiConfig() {
+function getPublicEnv(name: string) {
+  const runtime = globalThis as {
+    process?: {
+      env?: Record<string, string | undefined>;
+    };
+  };
+
+  return runtime.process?.env?.[name]?.trim();
+}
+
+export function getApiConfig() {
   const extra = (Constants.expoConfig?.extra ?? {}) as SigmaAppConfig;
+  const baseUrl =
+    extra.sigmappApiBaseUrl?.trim() ||
+    getPublicEnv('EXPO_PUBLIC_SIGMAPP_API_BASE_URL') ||
+    DEFAULT_API_BASE_URL;
+  const secret =
+    extra.sigmappApiSecret?.trim() ||
+    getPublicEnv('EXPO_PUBLIC_SIGMAPP_API_SECRET') ||
+    DEFAULT_API_SECRET;
+
   return {
-    baseUrl: extra.sigmappApiBaseUrl?.trim() ?? '',
-    secret: extra.sigmappApiSecret?.trim() || DEFAULT_API_SECRET,
+    baseUrl,
+    secret,
   };
 }
 
-function buildLoginUrl(baseUrl: string) {
+export function buildApiUrl(path: string, baseUrl = getApiConfig().baseUrl) {
   const normalizedBaseUrl = baseUrl.replace(/\/$/, '');
-  const loginPath = normalizedBaseUrl.toLowerCase().endsWith('/api')
-    ? '/auth/login'
-    : '/api/auth/login';
+  const normalizedPath = path.replace(/^\//, '');
+  const apiPath = normalizedBaseUrl.toLowerCase().endsWith('/api')
+    ? `/${normalizedPath}`
+    : `/api/${normalizedPath}`;
 
-  return `${normalizedBaseUrl}${loginPath}`;
+  return `${normalizedBaseUrl}${apiPath}`;
+}
+
+function buildLoginUrl(baseUrl: string) {
+  return buildApiUrl('auth/login', baseUrl);
+}
+
+function pointsToLocalhost(baseUrl: string) {
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1';
+  } catch {
+    return false;
+  }
 }
 
 function getField(record: Record<string, unknown>, camelName: string, pascalName: string) {
@@ -110,7 +144,11 @@ function normalizeSigmaUser(rawUser: unknown): SigmaUser | null {
   };
 }
 
-function normalizeLoginResponse(rawData: unknown): SigmaUser | null {
+function normalizeLoginResponse(rawData: unknown): {
+  user: SigmaUser;
+  token: string;
+  tokenExpiresAt: string;
+} | null {
   if (!rawData || typeof rawData !== 'object') {
     return null;
   }
@@ -118,8 +156,11 @@ function normalizeLoginResponse(rawData: unknown): SigmaUser | null {
   const data = rawData as Record<string, unknown>;
   const success = getField(data, 'success', 'Success') === true;
   const rawUser = getField(data, 'usuario', 'Usuario');
+  const token = getString(data, 'token', 'Token').trim();
+  const tokenExpiresAt = getString(data, 'tokenExpiresAt', 'TokenExpiresAt').trim();
+  const user = success ? normalizeSigmaUser(rawUser) : null;
 
-  return success ? normalizeSigmaUser(rawUser) : null;
+  return success && user && token && tokenExpiresAt ? { user, token, tokenExpiresAt } : null;
 }
 
 function getLoginMessage(status: number) {
@@ -142,7 +183,7 @@ function getLoginMessage(status: number) {
   return 'No se pudo validar el usuario en SIGMA.';
 }
 
-async function hasNetworkConnection() {
+export async function hasNetworkConnection() {
   const networkState = await Network.getNetworkStateAsync();
   return networkState.isConnected !== false && networkState.isInternetReachable !== false;
 }
@@ -154,6 +195,14 @@ export async function loginWithSigmaApi(usuario: string, password: string): Prom
     return {
       status: 'unavailable',
       message: 'La URL del API de SIGMA no esta configurada.',
+    };
+  }
+
+  if (Platform.OS !== 'web' && pointsToLocalhost(baseUrl)) {
+    return {
+      status: 'unavailable',
+      message:
+        'La URL del API apunta a localhost. En un dispositivo movil use la URL publicada de SIGMA o la IP de la computadora en la red.',
     };
   }
 
@@ -187,10 +236,10 @@ export async function loginWithSigmaApi(usuario: string, password: string): Prom
       };
     }
 
-    let user: SigmaUser | null;
+    let loginData: { user: SigmaUser; token: string; tokenExpiresAt: string } | null;
 
     try {
-      user = normalizeLoginResponse(await response.json());
+      loginData = normalizeLoginResponse(await response.json());
     } catch {
       return {
         status: 'invalid',
@@ -198,16 +247,18 @@ export async function loginWithSigmaApi(usuario: string, password: string): Prom
       };
     }
 
-    if (!user) {
+    if (!loginData) {
       return {
         status: 'invalid',
-        message: 'La respuesta de SIGMA no incluyo un usuario valido.',
+        message: 'La respuesta de SIGMA no incluyo credenciales validas.',
       };
     }
 
     return {
       status: 'success',
-      user,
+      user: loginData.user,
+      token: loginData.token,
+      tokenExpiresAt: loginData.tokenExpiresAt,
     };
   } catch {
     const message =

@@ -1,68 +1,267 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'expo-router';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing, TopNavInset } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { loadSolicitudesForUser } from '@/services/solicitudes-api';
+import type { SolicitudListItem } from '@/types/solicitudes';
+
+function formatDate(value: string) {
+  if (!value) {
+    return 'Sin fecha';
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return date.toLocaleDateString();
+}
+
+function getEditableLocalId(id: string) {
+  return id.startsWith('local-') ? id.slice('local-'.length) : id;
+}
 
 export default function HomeScreen() {
-  const { authSource, logout, user } = useAuth();
+  const { logout, user } = useAuth();
+  const [solicitudes, setSolicitudes] = useState<SolicitudListItem[]>([]);
+  const [message, setMessage] = useState('Cargando solicitudes...');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLogoutConfirmVisible, setIsLogoutConfirmVisible] = useState(false);
+
+  const loadSolicitudes = useCallback(async () => {
+    if (!user) {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const result = await loadSolicitudesForUser(user.nickName);
+      setSolicitudes(result.solicitudes);
+      setMessage(result.message);
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'No se pudieron cargar las solicitudes.';
+      setMessage(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      loadSolicitudes();
+    }, 0);
+
+    return () => {
+      clearTimeout(timeout);
+    };
+  }, [loadSolicitudes]);
 
   return (
     <ThemedView style={styles.container}>
+      <Modal
+        animationType="fade"
+        transparent
+        visible={isLogoutConfirmVisible}
+        onRequestClose={() => setIsLogoutConfirmVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <ThemedView type="backgroundElement" style={styles.confirmCard}>
+            <ThemedText type="subtitle" style={styles.confirmTitle}>
+              Cerrar sesion
+            </ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.confirmMessage}>
+              Se cerrara la sesion en este dispositivo. Podras volver a ingresar con tu usuario.
+            </ThemedText>
+
+            <View style={styles.confirmActions}>
+              <Pressable
+                onPress={() => setIsLogoutConfirmVisible(false)}
+                style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">Cancelar</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setIsLogoutConfirmVisible(false);
+                  logout();
+                }}
+                style={({ pressed }) => [styles.confirmLogoutButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold" style={styles.actionText}>
+                  Cerrar sesion
+                </ThemedText>
+              </Pressable>
+            </View>
+          </ThemedView>
+        </View>
+      </Modal>
+
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.header}>
-            <View style={styles.headerText}>
-              <ThemedText type="subtitle">Hola, {user?.nombre || user?.nickName}</ThemedText>
-              <ThemedText themeColor="textSecondary">
-                Sesion {authSource === 'local' ? 'local' : 'validada con SIGMA'}
-              </ThemedText>
+          <ThemedView type="backgroundElement" style={styles.header}>
+            <View style={styles.headerTop}>
+              <View style={styles.headerActions}>
+                <Pressable
+                  disabled={isLoading}
+                  onPress={loadSolicitudes}
+                  accessibilityLabel="Refrescar solicitudes"
+                  style={({ pressed }) => [
+                    styles.refresh,
+                    pressed && styles.pressed,
+                    isLoading && styles.disabled,
+                  ]}>
+                  {isLoading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <ThemedText type="subtitle" style={styles.refreshIcon}>
+                      {'↻'}
+                    </ThemedText>
+                  )}
+                </Pressable>
+
+                <Pressable
+                  onPress={() => setIsLogoutConfirmVisible(true)}
+                  accessibilityLabel="Cerrar sesion"
+                  style={({ pressed }) => [styles.logoutIconButton, pressed && styles.pressed]}>
+                  <View style={styles.powerIcon}>
+                    <View style={styles.powerIconLine} />
+                  </View>
+                </Pressable>
+              </View>
             </View>
 
-            <Pressable
-              onPress={logout}
-              style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
-              <ThemedText type="smallBold" style={styles.logoutText}>
-                Cerrar sesion
+            <View style={styles.headerText}>
+              <ThemedText type="subtitle" style={styles.title}>
+                Solicitudes de {user?.nombre || user?.nickName}
               </ThemedText>
-            </Pressable>
-          </View>
-
-          <View style={styles.summaryGrid}>
-            <ThemedView type="backgroundElement" style={styles.summaryItem}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Usuario
-              </ThemedText>
-              <ThemedText type="smallBold">{user?.nickName}</ThemedText>
-            </ThemedView>
-
-            <ThemedView type="backgroundElement" style={styles.summaryItem}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Estado
-              </ThemedText>
-              <ThemedText type="smallBold">{user?.estado}</ThemedText>
-            </ThemedView>
-
-            <ThemedView type="backgroundElement" style={styles.summaryItem}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Correo
-              </ThemedText>
-              <ThemedText type="smallBold">{user?.correo || 'Sin correo'}</ThemedText>
-            </ThemedView>
-          </View>
-
-          <ThemedView type="backgroundElement" style={styles.notice}>
-            <View style={styles.noticeMark} />
-            <View style={styles.noticeText}>
-              <ThemedText type="smallBold">Copia local activa</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Cuando SIGMA no responda, esta sesion y las credenciales guardadas permitiran entrar
-                desde este dispositivo.
+              <ThemedText themeColor="textSecondary" style={styles.subtitle} selectable>
+                {message}
               </ThemedText>
             </View>
           </ThemedView>
+
+          {isLoading && solicitudes.length === 0 ? (
+            <ThemedView type="backgroundElement" style={styles.emptyState}>
+              <ActivityIndicator />
+              <ThemedText themeColor="textSecondary">Buscando solicitudes...</ThemedText>
+            </ThemedView>
+          ) : solicitudes.length === 0 ? (
+            <ThemedView type="backgroundElement" style={styles.emptyState}>
+              <ThemedText type="smallBold">Sin solicitudes</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Cuando crees una solicitud, aparecera aqui aunque quede pendiente en modo local.
+              </ThemedText>
+            </ThemedView>
+          ) : (
+            <View style={styles.requestList}>
+              {solicitudes.map((solicitud) => (
+                <ThemedView
+                  key={solicitud.id}
+                  type="backgroundElement"
+                  style={[
+                    styles.requestCard,
+                    solicitud.source === 'local' && styles.localRequestCard,
+                  ]}>
+                  <View style={styles.requestHeader}>
+                    <View style={styles.requestTitleGroup}>
+                      <ThemedText type="smallBold" style={styles.requestTitle}>
+                        {solicitud.title}
+                      </ThemedText>
+                      <ThemedText type="smallBold" style={styles.stateText}>
+                        {solicitud.estado}
+                      </ThemedText>
+                    </View>
+
+                    <View style={styles.badgeGroup}>
+                      <View
+                        style={[
+                          styles.badge,
+                          solicitud.source === 'local' ? styles.localBadge : styles.apiBadge,
+                        ]}>
+                        <ThemedText type="smallBold" style={styles.badgeText}>
+                          {solicitud.source === 'local' ? 'Local' : 'SIGMA'}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={styles.infoGrid}>
+                    <View style={styles.infoChip}>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Fecha
+                      </ThemedText>
+                      <ThemedText type="smallBold">{formatDate(solicitud.fechaRegistro)}</ThemedText>
+                    </View>
+
+                    <View style={styles.infoChip}>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Centro
+                      </ThemedText>
+                      <ThemedText type="smallBold" style={styles.infoValue}>
+                        {solicitud.centroCostos || 'Sin centro'}
+                      </ThemedText>
+                    </View>
+
+                    <View style={styles.infoChip}>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Zona
+                      </ThemedText>
+                      <ThemedText type="smallBold" style={styles.infoValue}>
+                        {solicitud.zona || 'Sin zona'}
+                      </ThemedText>
+                    </View>
+                  </View>
+
+                  {solicitud.detalles ? (
+                    <ThemedView type="backgroundSelected" style={styles.noteBox}>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {solicitud.detalles}
+                      </ThemedText>
+                    </ThemedView>
+                  ) : null}
+
+                  {solicitud.localError ? (
+                    <ThemedView type="backgroundSelected" style={styles.localError}>
+                      <ThemedText type="small" selectable>
+                        Ultimo intento: {solicitud.localError}
+                      </ThemedText>
+                    </ThemedView>
+                  ) : null}
+
+                  {solicitud.source === 'local' ? (
+                    <View style={styles.localActions}>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Esta solicitud esta guardada en modo local y se puede editar antes de sincronizar.
+                      </ThemedText>
+
+                      <Link
+                        href={{
+                          pathname: '/crear-solicitud',
+                          params: { localId: getEditableLocalId(solicitud.id) },
+                        }}
+                        asChild>
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.editButton,
+                            pressed && styles.pressed,
+                          ]}>
+                          <ThemedText type="smallBold" style={styles.editButtonText}>
+                            Editar local
+                          </ThemedText>
+                        </Pressable>
+                      </Link>
+                    </View>
+                  ) : null}
+                </ThemedView>
+              ))}
+            </View>
+          )}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
@@ -76,58 +275,228 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  modalOverlay: {
+    flex: 1,
+    padding: Spacing.four,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: Spacing.two,
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  confirmTitle: {
+    textAlign: 'center',
+  },
+  confirmMessage: {
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  cancelButton: {
+    minHeight: 44,
+    flex: 1,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  confirmLogoutButton: {
+    minHeight: 44,
+    flex: 1,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#9B1C1C',
+  },
   content: {
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.five,
+    paddingTop: TopNavInset + Spacing.five,
     paddingBottom: BottomTabInset + Spacing.four,
     gap: Spacing.four,
   },
   header: {
+    borderRadius: Spacing.two,
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  headerTop: {
+    minHeight: 42,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: Spacing.three,
   },
   headerText: {
-    flex: 1,
     gap: Spacing.one,
   },
-  logout: {
+  title: {
+    lineHeight: 40,
+  },
+  subtitle: {
+    maxWidth: 560,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  refresh: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#2d3d70',
+  },
+  refreshIcon: {
+    color: '#ffffff',
+    lineHeight: 28,
+  },
+  logoutIconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  powerIcon: {
+    width: 18,
+    height: 18,
+    borderWidth: 3,
+    borderTopWidth: 0,
+    borderColor: '#ffffff',
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  powerIconLine: {
+    position: 'absolute',
+    top: -5,
+    width: 3,
+    height: 11,
+    borderRadius: 2,
+    backgroundColor: '#ffffff',
+  },
+  actionText: {
+    color: '#ffffff',
+  },
+  disabled: {
+    opacity: 0.7,
+  },
+  emptyState: {
+    minHeight: 150,
+    borderRadius: Spacing.two,
+    padding: Spacing.four,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  requestList: {
+    gap: Spacing.three,
+  },
+  requestCard: {
+    borderRadius: Spacing.two,
+    padding: Spacing.four,
+    gap: Spacing.three,
+  },
+  localRequestCard: {
+    borderWidth: 1,
+    borderColor: '#D85A45',
+  },
+  requestHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  requestTitleGroup: {
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.one,
+  },
+  requestTitle: {
+    flexShrink: 1,
+    fontSize: 17,
+  },
+  stateText: {
+    color: '#D85A45',
+  },
+  badgeGroup: {
+    alignItems: 'flex-end',
+    gap: Spacing.one,
+  },
+  badge: {
+    minHeight: 30,
+    borderRadius: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  apiBadge: {
+    backgroundColor: '#2d3d70',
+  },
+  localBadge: {
+    backgroundColor: '#D85A45',
+  },
+  badgeText: {
+    color: '#ffffff',
+  },
+  infoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  infoChip: {
+    flexGrow: 1,
+    flexBasis: 150,
+    minHeight: 64,
+    borderRadius: Spacing.two,
+    padding: Spacing.two,
+    gap: Spacing.one,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+  },
+  infoValue: {
+    flexShrink: 1,
+  },
+  noteBox: {
+    borderRadius: Spacing.two,
+    padding: Spacing.two,
+  },
+  localError: {
+    borderRadius: Spacing.two,
+    padding: Spacing.two,
+  },
+  localActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    paddingTop: Spacing.two,
+  },
+  editButton: {
     minHeight: 40,
     borderRadius: Spacing.two,
     paddingHorizontal: Spacing.three,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#243B53',
+    backgroundColor: '#D85A45',
   },
-  logoutText: {
+  editButtonText: {
     color: '#ffffff',
-  },
-  summaryGrid: {
-    gap: Spacing.three,
-  },
-  summaryItem: {
-    borderRadius: Spacing.two,
-    padding: Spacing.three,
-    gap: Spacing.one,
-  },
-  notice: {
-    borderRadius: Spacing.two,
-    padding: Spacing.three,
-    flexDirection: 'row',
-    gap: Spacing.three,
-  },
-  noticeMark: {
-    width: 4,
-    borderRadius: 2,
-    backgroundColor: '#116B5F',
-  },
-  noticeText: {
-    flex: 1,
-    gap: Spacing.one,
   },
   pressed: {
     opacity: 0.8,

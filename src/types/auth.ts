@@ -24,4 +24,6 @@ export type SavedSession = {
   nickName: string;
   source: AuthSource;
   loggedInAt: string;
+  authToken?: string;
+  tokenExpiresAt?: string;
 };

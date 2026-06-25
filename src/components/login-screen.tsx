@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -41,6 +42,9 @@ export function LoginScreen() {
 
   return (
     <ThemedView style={styles.screen}>
+      <View style={styles.topPlate} />
+      <View style={styles.softAccent} />
+
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -49,70 +53,92 @@ export function LoginScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.scrollContent}
             style={styles.scrollView}>
-            <View style={styles.brandBlock}>
-              <ThemedText type="title" style={styles.brand}>
-                SIGMAPP
-              </ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.subtitle}>
-                Acceso movil a SIGMA
-              </ThemedText>
-            </View>
-
-            <ThemedView type="backgroundElement" style={styles.form}>
-              <View style={styles.field}>
-                <ThemedText type="smallBold">Usuario</ThemedText>
-                <TextInput
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  editable={!isSubmitting}
-                  onChangeText={setUsuario}
-                  placeholder="nickName"
-                  placeholderTextColor={theme.textSecondary}
-                  returnKeyType="next"
-                  style={[styles.input, { borderColor: theme.backgroundSelected, color: theme.text }]}
-                  value={usuario}
+            <ThemedView type="backgroundElement" style={styles.loginCard}>
+              <View style={styles.cardHeader}>
+                <View style={styles.headerAccent} />
+                <Image
+                  resizeMode="contain"
+                  source={require('@/assets/images/sigma-logo.png')}
+                  style={styles.logo}
                 />
+
+                <View style={styles.titleBlock}>
+                  <ThemedText type="title" style={styles.title}>
+                    SIGMAPP
+                  </ThemedText>
+
+                  <ThemedText type="default" style={styles.subtitle}>
+                    Control movil de equipos
+                  </ThemedText>
+                </View>
               </View>
 
-              <View style={styles.field}>
-                <ThemedText type="smallBold">Password</ThemedText>
-                <TextInput
-                  editable={!isSubmitting}
-                  onChangeText={setPassword}
-                  placeholder="Password"
-                  placeholderTextColor={theme.textSecondary}
-                  returnKeyType="done"
-                  secureTextEntry
-                  style={[styles.input, { borderColor: theme.backgroundSelected, color: theme.text }]}
-                  value={password}
-                  onSubmitEditing={handleLogin}
-                />
-              </View>
+              <View style={styles.form}>
+                <View style={styles.field}>
+                  <ThemedText type="smallBold">Usuario</ThemedText>
+                  <TextInput
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!isSubmitting}
+                    onChangeText={setUsuario}
+                    placeholder="Usuario"
+                    placeholderTextColor={theme.textSecondary}
+                    returnKeyType="next"
+                    style={[
+                      styles.input,
+                      { borderColor: theme.backgroundSelected, color: theme.text },
+                    ]}
+                    value={usuario}
+                  />
+                </View>
 
-              {!!message && (
-                <ThemedView style={styles.message}>
-                  <ThemedText type="small" style={styles.messageText}>
-                    {message}
-                  </ThemedText>
-                </ThemedView>
-              )}
+                <View style={styles.field}>
+                  <ThemedText type="smallBold">Contrasena</ThemedText>
+                  <TextInput
+                    editable={!isSubmitting}
+                    onChangeText={setPassword}
+                    placeholder="Contrasena"
+                    placeholderTextColor={theme.textSecondary}
+                    returnKeyType="done"
+                    secureTextEntry
+                    style={[
+                      styles.input,
+                      { borderColor: theme.backgroundSelected, color: theme.text },
+                    ]}
+                    value={password}
+                    onSubmitEditing={handleLogin}
+                  />
+                </View>
 
-              <Pressable
-                disabled={isSubmitting}
-                onPress={handleLogin}
-                style={({ pressed }) => [
-                  styles.button,
-                  pressed && styles.pressed,
-                  isSubmitting && styles.buttonDisabled,
-                ]}>
-                {isSubmitting ? (
-                  <ActivityIndicator color="#ffffff" />
-                ) : (
-                  <ThemedText type="smallBold" style={styles.buttonText}>
-                    Iniciar sesion
-                  </ThemedText>
+                {!!message && (
+                  <ThemedView style={styles.message}>
+                    <ThemedText type="small" selectable style={styles.messageText}>
+                      {message}
+                    </ThemedText>
+                  </ThemedView>
                 )}
-              </Pressable>
+
+                <Pressable
+                  disabled={isSubmitting}
+                  onPress={handleLogin}
+                  style={({ pressed }) => [
+                    styles.button,
+                    pressed && styles.pressed,
+                    isSubmitting && styles.buttonDisabled,
+                  ]}>
+                  {isSubmitting ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <ThemedText type="smallBold" style={styles.buttonText}>
+                      Ingresar
+                    </ThemedText>
+                  )}
+                </Pressable>
+              </View>
+
+              <ThemedText type="small" themeColor="textSecondary" style={styles.footerText}>
+                Acceso seguro para operacion movil
+              </ThemedText>
             </ThemedView>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -124,6 +150,24 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: '#06080B',
+  },
+  topPlate: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    left: 0,
+    height: '52%',
+    backgroundColor: '#121A2A',
+  },
+  softAccent: {
+    position: 'absolute',
+    top: 104,
+    right: -64,
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: 'rgba(216, 90, 69, 0.22)',
   },
   safeArea: {
     flex: 1,
@@ -137,39 +181,68 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: Spacing.four,
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.five,
     alignSelf: 'center',
     width: '100%',
-    maxWidth: MaxContentWidth,
-    gap: Spacing.four,
+    maxWidth: 440,
   },
-  brandBlock: {
-    gap: Spacing.two,
+  loginCard: {
+    width: '100%',
+    borderRadius: Spacing.two,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#313949',
+    backgroundColor: '#1F232B',
   },
-  brand: {
-    fontSize: 44,
-    lineHeight: 50,
+  cardHeader: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.three,
+    alignItems: 'center',
+    gap: Spacing.three,
+    backgroundColor: '#F5F6F8',
+  },
+  headerAccent: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 6,
+    backgroundColor: '#D85A45',
+  },
+  logo: {
+    width: '100%',
+    height: 84,
+  },
+  titleBlock: {
+    gap: Spacing.one,
+    alignItems: 'center',
+  },
+  title: {
+    fontSize: 34,
+    lineHeight: 38,
+    color: '#18223A',
   },
   subtitle: {
-    fontSize: 17,
-    lineHeight: 24,
+    color: '#687080',
+    lineHeight: 22,
   },
   form: {
-    borderRadius: Spacing.two,
     padding: Spacing.four,
     gap: Spacing.three,
     width: '100%',
   },
   field: {
-    gap: Spacing.two,
+    gap: Spacing.one,
   },
   input: {
     borderWidth: 1,
     borderRadius: Spacing.two,
-    minHeight: 48,
+    minHeight: 54,
     paddingHorizontal: Spacing.three,
     fontSize: 16,
-    backgroundColor: 'transparent',
+    backgroundColor: '#15191F',
   },
   message: {
     backgroundColor: '#FFE8E5',
@@ -180,17 +253,21 @@ const styles = StyleSheet.create({
     color: '#9B1C1C',
   },
   button: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#116B5F',
+    backgroundColor: '#D85A45',
   },
   buttonDisabled: {
     opacity: 0.72,
   },
   buttonText: {
     color: '#ffffff',
+  },
+  footerText: {
+    textAlign: 'center',
+    lineHeight: 20,
   },
   pressed: {
     opacity: 0.82,

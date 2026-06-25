@@ -6,24 +6,40 @@ import {
   TabTriggerSlotProps,
   TabListProps,
 } from 'expo-router/ui';
-import { Pressable, View, StyleSheet } from 'react-native';
+import { Image, Pressable, View, StyleSheet } from 'react-native';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth-context';
+
+type TabIconName = 'home' | 'create' | 'user' | 'local';
 
 export default function AppTabs() {
+  const { user } = useAuth();
+  const isAdmin = !!user?.permisoAdmin;
+
   return (
     <Tabs>
       <TabSlot style={{ height: '100%' }} />
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="home" href="/" asChild>
-            <TabButton>Inicio</TabButton>
+            <TabButton icon="home">Inicio</TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Usuario</TabButton>
+          {isAdmin ? (
+            <TabTrigger name="crear-solicitud" href="/crear-solicitud" asChild>
+              <TabButton icon="create">Crear</TabButton>
+            </TabTrigger>
+          ) : null}
+          {isAdmin ? (
+            <TabTrigger name="explore" href="/explore" asChild>
+              <TabButton icon="user">Usuario</TabButton>
+            </TabTrigger>
+          ) : null}
+          <TabTrigger name="debug-db" href="/debug-db" asChild>
+            <TabButton icon="local">Local</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -31,29 +47,49 @@ export default function AppTabs() {
   );
 }
 
-export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
+export function TabButton({
+  children,
+  icon,
+  isFocused,
+  ...props
+}: TabTriggerSlotProps & { icon: TabIconName }) {
   return (
     <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}>
-        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
+      <View style={styles.tabButtonView}>
+        <View style={[styles.iconShell, isFocused && styles.iconShellActive]}>
+          <TabIcon name={icon} isFocused={!!isFocused} />
+        </View>
+        <ThemedText
+          type="small"
+          themeColor={isFocused ? 'text' : 'textSecondary'}
+          style={[styles.tabText, isFocused && styles.tabTextActive]}>
           {children}
         </ThemedText>
-      </ThemedView>
+      </View>
     </Pressable>
   );
+}
+
+function TabIcon({ isFocused, name }: { isFocused: boolean; name: TabIconName }) {
+  const tintColor = isFocused ? '#ffffff' : '#B0B4BA';
+
+  if (name === 'create') {
+    return <ThemedText style={[styles.plusIcon, { color: tintColor }]}>+</ThemedText>;
+  }
+
+  const source =
+    name === 'home'
+      ? require('@/assets/images/tabIcons/home.png')
+      : require('@/assets/images/tabIcons/explore.png');
+
+  return <Image source={source} style={[styles.tabIconImage, { tintColor }]} />;
 }
 
 export function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          SIGMAPP
-        </ThemedText>
-
-        {props.children}
+        <View style={styles.actions}>{props.children}</View>
       </ThemedView>
     </View>
   );
@@ -62,31 +98,72 @@ export function CustomTabList(props: TabListProps) {
 const styles = StyleSheet.create({
   tabListContainer: {
     position: 'absolute',
+    bottom: 0,
+    zIndex: 10,
     width: '100%',
-    padding: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.three,
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
   },
   innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.five,
+    minHeight: 72,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    borderRadius: Spacing.four,
     flexDirection: 'row',
     alignItems: 'center',
-    flexGrow: 1,
-    gap: Spacing.two,
+    justifyContent: 'center',
+    width: '100%',
     maxWidth: MaxContentWidth,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  brandText: {
-    marginRight: 'auto',
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    width: '100%',
+    gap: Spacing.one,
   },
   pressed: {
     opacity: 0.7,
   },
   tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
+    minHeight: 58,
+    minWidth: 68,
+    paddingHorizontal: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.half,
+  },
+  iconShell: {
+    width: 52,
+    height: 30,
     borderRadius: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconShellActive: {
+    backgroundColor: '#2d3d70',
+  },
+  tabIconImage: {
+    width: 19,
+    height: 19,
+    resizeMode: 'contain',
+  },
+  plusIcon: {
+    fontSize: 27,
+    lineHeight: 29,
+    fontWeight: '800',
+  },
+  tabText: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  tabTextActive: {
+    color: '#ffffff',
+    fontWeight: '800',
   },
 });

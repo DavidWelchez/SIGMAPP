@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing, TopNavInset } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -30,6 +30,7 @@ export default function UserScreen() {
     ...safeAreaInsets,
     bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
   };
+  const hasAdminAccess = !!user?.permisoAdmin;
 
   return (
     <ScrollView
@@ -38,35 +39,53 @@ export default function UserScreen() {
       contentContainerStyle={styles.contentContainer}>
       <ThemedView style={styles.container}>
         <View style={styles.titleContainer}>
-          <ThemedText type="subtitle">Usuario</ThemedText>
-          <ThemedText themeColor="textSecondary">{user?.correo || 'Sin correo'}</ThemedText>
+          <ThemedText type="subtitle">
+            {hasAdminAccess ? 'Usuario' : 'Acceso restringido'}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary">
+            {hasAdminAccess
+              ? user?.correo || 'Sin correo'
+              : 'Esta pantalla requiere permisos de administrador'}
+          </ThemedText>
         </View>
 
-        <View style={styles.sectionsWrapper}>
-          <ThemedView type="backgroundElement" style={styles.profileSection}>
-            <InfoRow label="Nombre" value={user?.nombre || '-'} />
-            <InfoRow label="NickName" value={user?.nickName || '-'} />
-            <InfoRow label="Proveedor" value={String(user?.proveedor ?? 0)} />
-          </ThemedView>
+        {hasAdminAccess ? (
+          <View style={styles.sectionsWrapper}>
+            <ThemedView type="backgroundElement" style={styles.profileSection}>
+              <InfoRow label="Nombre" value={user?.nombre || '-'} />
+              <InfoRow label="NickName" value={user?.nickName || '-'} />
+              <InfoRow label="Proveedor" value={String(user?.proveedor ?? 0)} />
+            </ThemedView>
 
-          <View style={styles.permissions}>
-            {permissionLabels.map(([key, label]) => {
-              const enabled = !!user?.[key];
+            <View style={styles.permissions}>
+              {permissionLabels.map(([key, label]) => {
+                const enabled = !!user?.[key];
 
-              return (
-                <ThemedView
-                  key={key}
-                  type={enabled ? 'backgroundSelected' : 'backgroundElement'}
-                  style={styles.permissionItem}>
-                  <View
-                    style={[styles.permissionDot, enabled ? styles.dotEnabled : styles.dotDisabled]}
-                  />
-                  <ThemedText type="smallBold">{label}</ThemedText>
-                </ThemedView>
-              );
-            })}
+                return (
+                  <ThemedView
+                    key={key}
+                    type={enabled ? 'backgroundSelected' : 'backgroundElement'}
+                    style={styles.permissionItem}>
+                    <View
+                      style={[
+                        styles.permissionDot,
+                        enabled ? styles.dotEnabled : styles.dotDisabled,
+                      ]}
+                    />
+                    <ThemedText type="smallBold">{label}</ThemedText>
+                  </ThemedView>
+                );
+              })}
+            </View>
           </View>
-        </View>
+        ) : (
+          <ThemedView type="backgroundElement" style={styles.restrictedCard}>
+            <ThemedText type="smallBold">No tienes permisos para ver esta seccion.</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Solicita a un administrador que active el permiso correspondiente en SIGMA.
+            </ThemedText>
+          </ThemedView>
+        )}
       </ThemedView>
     </ScrollView>
   );
@@ -90,7 +109,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingTop: Spacing.five,
+    paddingTop: TopNavInset + Spacing.five,
     paddingBottom: BottomTabInset + Spacing.four,
   },
   container: {
@@ -109,6 +128,11 @@ const styles = StyleSheet.create({
   profileSection: {
     borderRadius: Spacing.two,
     padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  restrictedCard: {
+    borderRadius: Spacing.two,
+    padding: Spacing.four,
     gap: Spacing.two,
   },
   infoRow: {
@@ -136,7 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   dotEnabled: {
-    backgroundColor: '#116B5F',
+    backgroundColor: '#2d3d70',
   },
   dotDisabled: {
     backgroundColor: '#8B949E',

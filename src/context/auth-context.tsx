@@ -84,6 +84,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
             nickName: remoteResult.user.nickName,
             source: 'api',
             loggedInAt: new Date().toISOString(),
+            authToken: remoteResult.token,
+            tokenExpiresAt: remoteResult.tokenExpiresAt,
           });
           setUser(remoteResult.user);
           setAuthSource('api');
