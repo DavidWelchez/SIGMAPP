@@ -337,7 +337,7 @@ export default function CrearSolicitudScreen() {
   const [cantidad, setCantidad] = useState('1');
   const [horas, setHoras] = useState('1');
   const [equipos, setEquipos] = useState<SolicitudEquipoPayload[]>([]);
-  const hasAdminAccess = !!user?.permisoAdmin;
+  const canCreateSolicitud = !!user && (user.permisoAdmin || user.permisoSolicitante);
 
   useEffect(() => {
     if (!alert.visible) {
@@ -357,7 +357,7 @@ export default function CrearSolicitudScreen() {
     let isMounted = true;
 
     async function load() {
-      if (!user || !hasAdminAccess) {
+      if (!user || !canCreateSolicitud) {
         setIsLoading(false);
         return;
       }
@@ -384,7 +384,7 @@ export default function CrearSolicitudScreen() {
     return () => {
       isMounted = false;
     };
-  }, [editLocalId, hasAdminAccess, user]);
+  }, [editLocalId, canCreateSolicitud, user]);
 
   useEffect(() => {
     if (!editLocalId) {
@@ -691,15 +691,15 @@ export default function CrearSolicitudScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.titleGroup}>
             <ThemedText type="title">
-              {!hasAdminAccess
+              {!canCreateSolicitud
                 ? 'Acceso restringido'
                 : editLocalId
                   ? 'Editar solicitud local'
                   : 'Crear solicitud'}
             </ThemedText>
             <ThemedText themeColor="textSecondary">
-              {!hasAdminAccess
-                ? 'Esta pantalla requiere permisos de administrador'
+              {!canCreateSolicitud
+                ? 'Esta pantalla requiere permisos de solicitante'
                 : editLocalId
                 ? 'Solo se actualiza la copia guardada en modo local'
                 : catalogSource === 'api'
@@ -710,11 +710,11 @@ export default function CrearSolicitudScreen() {
             </ThemedText>
           </View>
 
-          {!hasAdminAccess ? (
+          {!canCreateSolicitud ? (
             <ThemedView type="backgroundElement" style={styles.restrictedCard}>
               <ThemedText type="smallBold">No tienes permisos para ver esta seccion.</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Solicita a un administrador que active el permiso correspondiente en SIGMA.
+                Solicita a un administrador que active el permiso de solicitante en SIGMA.
               </ThemedText>
             </ThemedView>
           ) : isLoading || isEditLoading ? (

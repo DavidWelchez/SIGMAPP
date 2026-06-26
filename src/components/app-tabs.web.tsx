@@ -19,6 +19,7 @@ type TabIconName = 'home' | 'create' | 'user' | 'local';
 export default function AppTabs() {
   const { user } = useAuth();
   const isAdmin = !!user?.permisoAdmin;
+  const canCreateSolicitud = isAdmin || !!user?.permisoSolicitante;
 
   return (
     <Tabs>
@@ -28,7 +29,7 @@ export default function AppTabs() {
           <TabTrigger name="home" href="/" asChild>
             <TabButton icon="home">Inicio</TabButton>
           </TabTrigger>
-          {isAdmin ? (
+          {canCreateSolicitud ? (
             <TabTrigger name="crear-solicitud" href="/crear-solicitud" asChild>
               <TabButton icon="create">Crear</TabButton>
             </TabTrigger>
@@ -38,9 +39,11 @@ export default function AppTabs() {
               <TabButton icon="user">Usuario</TabButton>
             </TabTrigger>
           ) : null}
-          <TabTrigger name="debug-db" href="/debug-db" asChild>
-            <TabButton icon="local">Local</TabButton>
-          </TabTrigger>
+          {isAdmin ? (
+            <TabTrigger name="debug-db" href="/debug-db" asChild>
+              <TabButton icon="local">Local</TabButton>
+            </TabTrigger>
+          ) : null}
         </CustomTabList>
       </TabList>
     </Tabs>

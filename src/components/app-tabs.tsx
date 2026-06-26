@@ -9,6 +9,7 @@ export default function AppTabs() {
   const scheme = useColorScheme();
   const colors = Colors[scheme ?? 'light'];
   const isAdmin = !!user?.permisoAdmin;
+  const canCreateSolicitud = isAdmin || !!user?.permisoSolicitante;
 
   return (
     <NativeTabs
@@ -20,7 +21,7 @@ export default function AppTabs() {
         <Icon src={require('@/assets/images/tabIcons/home.png')} />
       </NativeTabs.Trigger>
 
-      {isAdmin ? (
+      {canCreateSolicitud ? (
         <NativeTabs.Trigger name="crear-solicitud">
           <Label>Crear</Label>
           <Icon src={require('@/assets/images/tabIcons/home.png')} />
@@ -34,10 +35,12 @@ export default function AppTabs() {
         </NativeTabs.Trigger>
       ) : null}
 
-      <NativeTabs.Trigger name="debug-db">
-        <Label>Local</Label>
-        <Icon src={require('@/assets/images/tabIcons/explore.png')} />
-      </NativeTabs.Trigger>
+      {isAdmin ? (
+        <NativeTabs.Trigger name="debug-db">
+          <Label>Local</Label>
+          <Icon src={require('@/assets/images/tabIcons/explore.png')} />
+        </NativeTabs.Trigger>
+      ) : null}
     </NativeTabs>
   );
 }
