@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing, TopNavInset } from '@/constants/theme';
+import { useAuth } from '@/context/auth-context';
 import { initializeLocalAuthStore } from '@/services/local-auth-store';
 import { initializeSolicitudesStore } from '@/services/solicitudes-store';
 
@@ -57,6 +58,7 @@ function quoteIdentifier(identifier: string) {
 
 export default function DebugDbScreen() {
   const safeAreaInsets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [tables, setTables] = useState<string[]>([]);
   const [selectedTableName, setSelectedTableName] = useState('');
   const [selectedTable, setSelectedTable] = useState<SqliteTable | null>(null);
@@ -70,6 +72,7 @@ export default function DebugDbScreen() {
     ...safeAreaInsets,
     bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
   };
+  const isAdmin = !!user?.permisoAdmin;
 
   const loadSelectedTable = useCallback(async (tableName: string, catalogFilter = '') => {
     if (!tableName) {
@@ -107,6 +110,10 @@ export default function DebugDbScreen() {
   }, []);
 
   const loadDatabase = useCallback(async () => {
+    if (!isAdmin) {
+      return;
+    }
+
     setIsLoading(true);
     setError('');
 
@@ -172,9 +179,13 @@ export default function DebugDbScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedCatalogFilter, selectedTableName]);
+  }, [isAdmin, selectedCatalogFilter, selectedTableName]);
 
   useEffect(() => {
+    if (!isAdmin) {
+      return undefined;
+    }
+
     const timeout = setTimeout(() => {
       loadDatabase();
     }, 0);
@@ -182,7 +193,25 @@ export default function DebugDbScreen() {
     return () => {
       clearTimeout(timeout);
     };
-  }, [loadDatabase]);
+  }, [isAdmin, loadDatabase]);
+
+  if (!isAdmin) {
+    return (
+      <ScrollView
+        contentInset={insets}
+        contentContainerStyle={styles.contentContainer}
+        style={styles.scrollView}>
+        <ThemedView style={styles.container}>
+          <ThemedView type="backgroundElement" style={styles.restrictedCard}>
+            <ThemedText type="subtitle">Acceso restringido</ThemedText>
+            <ThemedText themeColor="textSecondary">
+              Esta pantalla requiere permisos de administrador.
+            </ThemedText>
+          </ThemedView>
+        </ThemedView>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -381,6 +410,11 @@ const styles = StyleSheet.create({
   headerText: {
     flex: 1,
     gap: Spacing.one,
+  },
+  restrictedCard: {
+    borderRadius: Spacing.two,
+    padding: Spacing.four,
+    gap: Spacing.two,
   },
   refreshButton: {
     minHeight: 42,
