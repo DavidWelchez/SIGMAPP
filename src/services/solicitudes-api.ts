@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { getApiConfig, buildApiUrl, hasNetworkConnection } from '@/services/sigma-api';
+import { getApiConfig, buildApiRequestUrl, hasNetworkConnection } from '@/services/sigma-api';
 import { getSavedSession } from '@/services/session-store';
 import {
   deletePendingSolicitud,
@@ -164,6 +164,14 @@ async function getAuthorizedHeaders(includeJson = false) {
   return headers;
 }
 
+async function getApiErrorMessage(response: Response) {
+  const data = (await response.json().catch(() => null)) as
+    | { message?: string; Message?: string; MessageDetail?: string }
+    | null;
+
+  return data?.message ?? data?.MessageDetail ?? data?.Message ?? `SIGMA respondio ${response.status}.`;
+}
+
 async function saveLocalPending(payload: CrearSolicitudPayload, reason: string): Promise<SaveSolicitudResult> {
   try {
     const localId = await savePendingSolicitud(payload, reason);
@@ -199,7 +207,7 @@ export async function loadSolicitudCatalogs(usuario: string): Promise<LoadCatalo
       throw new Error('Sin conexion disponible.');
     }
 
-    const url = `${buildApiUrl('solicitudes/catalogos')}?usuario=${encodeURIComponent(usuario)}`;
+    const url = buildApiRequestUrl('solicitudes/catalogos', { usuario });
     const response = await fetchWithTimeout(url, {
       method: 'GET',
       headers: await getAuthorizedHeaders(),
@@ -240,7 +248,11 @@ export async function loadSolicitudCatalogs(usuario: string): Promise<LoadCatalo
 }
 
 async function createSolicitudInApi(payload: CrearSolicitudPayload) {
-    const response = await fetchWithTimeout(buildApiUrl('solicitudes/crear'), {
+  const createPaths = ['solicitudes/crear', 'solicitudes/Crear'];
+  let lastError = 'No se pudo guardar en SIGMA.';
+
+  for (const path of createPaths) {
+    const response = await fetchWithTimeout(buildApiRequestUrl(path), {
       method: 'POST',
       headers: await getAuthorizedHeaders(true),
       body: JSON.stringify(payload),
@@ -250,8 +262,14 @@ async function createSolicitudInApi(payload: CrearSolicitudPayload) {
       return;
     }
 
-    const data = (await response.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(data?.message ?? `SIGMA respondio ${response.status}.`);
+    lastError = await getApiErrorMessage(response);
+
+    if (response.status !== 404) {
+      break;
+    }
+  }
+
+  throw new Error(lastError);
 }
 
 export async function saveSolicitud(payload: CrearSolicitudPayload): Promise<SaveSolicitudResult> {
@@ -336,15 +354,18 @@ function pendingToSolicitudItem(pending: Awaited<ReturnType<typeof getPendingSol
 }
 
 async function fetchMisSolicitudes(usuario: string) {
-  const url = `${buildApiUrl('solicitudes/mis')}?usuario=${encodeURIComponent(usuario)}`;
+  const url = buildApiRequestUrl('solicitudes/mis', { usuario });
   const response = await fetchWithTimeout(url, {
     method: 'GET',
     headers: await getAuthorizedHeaders(),
   });
 
+  if (response.status === 404) {
+    return [];
+  }
+
   if (!response.ok) {
-    const data = (await response.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(data?.message ?? `SIGMA respondio ${response.status}.`);
+    throw new Error(await getApiErrorMessage(response));
   }
 
   return normalizeRemoteSolicitudes(await response.json());

@@ -20,7 +20,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "static",
+      "output": "server",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -39,7 +39,7 @@
       "expo-secure-store"
     ],
     "extra": {
-      "sigmappApiBaseUrl": "https://10.10.21.126:44310/api",
+      "sigmappApiBaseUrl": "https://localhost:44310/api",
       "sigmappApiSecret": "+PF3q3aT4hR0m+svt+WUFZf5LOmsoUEl+7CB1d+w9nA6LG+dTv85ddh1Yo5ghMxs"
     },
     "experiments": {

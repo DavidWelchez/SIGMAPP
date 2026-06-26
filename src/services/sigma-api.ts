@@ -56,6 +56,23 @@ export function buildApiUrl(path: string, baseUrl = getApiConfig().baseUrl) {
   return `${normalizedBaseUrl}${apiPath}`;
 }
 
+export function buildApiRequestUrl(path: string, queryParams?: Record<string, string>) {
+  const { baseUrl } = getApiConfig();
+  const url =
+    Platform.OS === 'web' && pointsToLocalhost(baseUrl)
+      ? `/api/sigma-proxy?path=${encodeURIComponent(path.replace(/^\//, ''))}`
+      : buildApiUrl(path, baseUrl);
+
+  if (!queryParams) {
+    return url;
+  }
+
+  const query = new URLSearchParams(queryParams).toString();
+  const separator = url.includes('?') ? '&' : '?';
+
+  return `${url}${separator}${query}`;
+}
+
 function buildLoginUrl(baseUrl: string) {
   return buildApiUrl('auth/login', baseUrl);
 }
