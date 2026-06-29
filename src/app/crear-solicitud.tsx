@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Modal,
@@ -27,17 +27,25 @@ import type {
   SolicitudCatalogs,
   SolicitudEquipoPayload,
 } from '@/types/solicitudes';
+import type { SigmaUser } from '@/types/auth';
 
 type SelectFieldProps = {
   disabled?: boolean;
   label: string;
   options: CatalogItem[];
   placeholder: string;
+  showDetails?: boolean;
   value: string;
   onChange: (value: string) => void;
 };
 
 type DateFieldProps = {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+};
+
+type TimeFieldProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -61,6 +69,9 @@ const EMPTY_CATALOGS: SolicitudCatalogs = {
   acompActividades: [],
   tiposSolicitud: [],
 };
+
+const TIME_HOURS = Array.from({ length: 24 }, (_, index) => padDatePart(index));
+const TIME_MINUTES = Array.from({ length: 60 }, (_, index) => padDatePart(index));
 
 function todayInputValue() {
   return new Date().toISOString().slice(0, 10);
@@ -99,6 +110,17 @@ function formatMonthTitle(date: Date) {
 function currentTimeValue() {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function parseTimeValue(value: string) {
+  const [rawHour, rawMinute] = value.split(':').map(Number);
+  const hour = Number.isInteger(rawHour) && rawHour >= 0 && rawHour <= 23 ? rawHour : 0;
+  const minute = Number.isInteger(rawMinute) && rawMinute >= 0 && rawMinute <= 59 ? rawMinute : 0;
+
+  return {
+    hour: padDatePart(hour),
+    minute: padDatePart(minute),
+  };
 }
 
 function getAlertAccent(tone: MessageTone) {
@@ -155,92 +177,266 @@ function DateField({ label, value, onChange }: DateFieldProps) {
       days.push(new Date(year, month, day));
     }
 
+    while (days.length % 7 !== 0) {
+      days.push(null);
+    }
+
     return days;
   }, [visibleMonth]);
+  const calendarWeeks = useMemo(() => {
+    const weeks: (Date | null)[][] = [];
+
+    for (let index = 0; index < calendarDays.length; index += 7) {
+      weeks.push(calendarDays.slice(index, index + 7));
+    }
+
+    return weeks;
+  }, [calendarDays]);
 
   function moveMonth(offset: number) {
     setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+  }
+
+  function openPicker() {
+    const parsed = parseInputDate(value);
+    setVisibleMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+    setIsOpen(true);
+  }
+
+  function selectDate(date: Date) {
+    onChange(toInputDate(date));
+    setIsOpen(false);
   }
 
   return (
     <View style={styles.field}>
       <ThemedText type="smallBold">{label}</ThemedText>
       <Pressable
-        onPress={() => {
-          const parsed = parseInputDate(value);
-          setVisibleMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
-          setIsOpen((open) => !open);
-        }}
+        onPress={openPicker}
         style={({ pressed }) => [styles.input, styles.selectInput, pressed && styles.pressed]}>
         <ThemedText>{formatDisplayDate(value)}</ThemedText>
-        <ThemedText themeColor="textSecondary">{isOpen ? '^' : 'v'}</ThemedText>
+        <ThemedText themeColor="textSecondary">v</ThemedText>
       </Pressable>
 
-      {isOpen ? (
-        <ThemedView type="backgroundElement" style={styles.calendar}>
-          <View style={styles.calendarHeader}>
-            <Pressable
-              onPress={() => moveMonth(-1)}
-              style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
-              <ThemedText type="smallBold">{'<'}</ThemedText>
-            </Pressable>
+      <Modal
+        animationType="fade"
+        transparent
+        visible={isOpen}
+        onRequestClose={() => setIsOpen(false)}>
+        <View style={styles.pickerOverlay}>
+          <ThemedView type="backgroundElement" style={styles.datePickerCard}>
+            <View style={styles.pickerTopBar}>
+              <View>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Seleccionar fecha
+                </ThemedText>
+                <ThemedText type="subtitle">{formatDisplayDate(value)}</ThemedText>
+              </View>
 
-            <ThemedText type="smallBold" style={styles.calendarTitle}>
-              {formatMonthTitle(visibleMonth)}
-            </ThemedText>
+              <Pressable
+                onPress={() => setIsOpen(false)}
+                style={({ pressed }) => [styles.pickerIconButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">x</ThemedText>
+              </Pressable>
+            </View>
 
-            <Pressable
-              onPress={() => moveMonth(1)}
-              style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
-              <ThemedText type="smallBold">{'>'}</ThemedText>
-            </Pressable>
-          </View>
+            <View style={styles.calendarHeader}>
+              <Pressable
+                onPress={() => moveMonth(-1)}
+                style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">{'<'}</ThemedText>
+              </Pressable>
 
-          <View style={styles.weekGrid}>
-            {['D', 'L', 'M', 'M', 'J', 'V', 'S'].map((dayName, index) => (
-              <ThemedText
-                key={`${dayName}-${index}`}
-                type="small"
-                themeColor="textSecondary"
-                style={styles.weekDay}>
-                {dayName}
+              <ThemedText type="smallBold" style={styles.calendarTitle}>
+                {formatMonthTitle(visibleMonth)}
               </ThemedText>
-            ))}
-          </View>
 
-          <View style={styles.dayGrid}>
-            {calendarDays.map((day, index) => {
-              const isSelected = day ? toInputDate(day) === toInputDate(selectedDate) : false;
+              <Pressable
+                onPress={() => moveMonth(1)}
+                style={({ pressed }) => [styles.calendarNavButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">{'>'}</ThemedText>
+              </Pressable>
+            </View>
 
-              return (
-                <Pressable
-                  key={day ? toInputDate(day) : `empty-${index}`}
-                  disabled={!day}
-                  onPress={() => {
-                    if (!day) {
-                      return;
-                    }
+            <View style={styles.weekGrid}>
+              {['D', 'L', 'M', 'M', 'J', 'V', 'S'].map((dayName, index) => (
+                <ThemedText
+                  key={`${dayName}-${index}`}
+                  type="small"
+                  themeColor="textSecondary"
+                  style={styles.weekDay}>
+                  {dayName}
+                </ThemedText>
+              ))}
+            </View>
 
-                    onChange(toInputDate(day));
-                    setIsOpen(false);
-                  }}
-                  style={({ pressed }) => [
-                    styles.dayButton,
-                    !day && styles.emptyDayButton,
-                    isSelected && styles.selectedDayButton,
-                    pressed && styles.pressed,
-                  ]}>
-                  {day ? (
-                    <ThemedText type="smallBold" style={isSelected && styles.selectedDayText}>
-                      {day.getDate()}
-                    </ThemedText>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        </ThemedView>
-      ) : null}
+            <View style={styles.dayGrid}>
+              {calendarWeeks.map((week, weekIndex) => (
+                <View key={`week-${weekIndex}`} style={styles.dayRow}>
+                  {week.map((day, dayIndex) => {
+                    const isSelected = day ? toInputDate(day) === toInputDate(selectedDate) : false;
+                    const isToday = day ? toInputDate(day) === todayInputValue() : false;
+
+                    return (
+                      <Pressable
+                        key={day ? toInputDate(day) : `empty-${weekIndex}-${dayIndex}`}
+                        disabled={!day}
+                        onPress={() => {
+                          if (day) {
+                            selectDate(day);
+                          }
+                        }}
+                        style={({ pressed }) => [
+                          styles.dayButton,
+                          !day && styles.emptyDayButton,
+                          isToday && styles.todayDayButton,
+                          isSelected && styles.selectedDayButton,
+                          pressed && styles.pressed,
+                        ]}>
+                        {day ? (
+                          <ThemedText
+                            type="smallBold"
+                            style={isSelected ? styles.selectedDayText : undefined}>
+                            {day.getDate()}
+                          </ThemedText>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.pickerActions}>
+              <Pressable
+                onPress={() => selectDate(new Date())}
+                style={({ pressed }) => [styles.pickerSecondaryButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">Hoy</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setIsOpen(false)}
+                style={({ pressed }) => [styles.pickerPrimaryButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold" style={styles.pickerPrimaryText}>
+                  Listo
+                </ThemedText>
+              </Pressable>
+            </View>
+          </ThemedView>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+function TimeField({ label, value, onChange }: TimeFieldProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedTime = parseTimeValue(value);
+
+  function setTime(hour: string, minute: string) {
+    onChange(`${hour}:${minute}`);
+  }
+
+  return (
+    <View style={styles.field}>
+      <ThemedText type="smallBold">{label}</ThemedText>
+      <Pressable
+        onPress={() => setIsOpen(true)}
+        style={({ pressed }) => [styles.input, styles.selectInput, pressed && styles.pressed]}>
+        <ThemedText>{`${selectedTime.hour}:${selectedTime.minute}`}</ThemedText>
+        <ThemedText themeColor="textSecondary">v</ThemedText>
+      </Pressable>
+
+      <Modal
+        animationType="fade"
+        transparent
+        visible={isOpen}
+        onRequestClose={() => setIsOpen(false)}>
+        <View style={styles.pickerOverlay}>
+          <ThemedView type="backgroundElement" style={styles.timePickerCard}>
+            <View style={styles.pickerTopBar}>
+              <View>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Seleccionar hora
+                </ThemedText>
+                <ThemedText type="subtitle">{`${selectedTime.hour}:${selectedTime.minute}`}</ThemedText>
+              </View>
+
+              <Pressable
+                onPress={() => setIsOpen(false)}
+                style={({ pressed }) => [styles.pickerIconButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">x</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={styles.timeColumns}>
+              <View style={styles.timeColumn}>
+                <ThemedText type="smallBold" style={styles.timeColumnTitle}>
+                  Hora
+                </ThemedText>
+                <ScrollView style={styles.timeScroll} contentContainerStyle={styles.timeScrollContent}>
+                  {TIME_HOURS.map((hour) => {
+                    const isSelected = hour === selectedTime.hour;
+
+                    return (
+                      <Pressable
+                        key={hour}
+                        onPress={() => setTime(hour, selectedTime.minute)}
+                        style={({ pressed }) => [
+                          styles.timeOption,
+                          isSelected && styles.timeOptionActive,
+                          pressed && styles.pressed,
+                        ]}>
+                        <ThemedText
+                          type="smallBold"
+                          style={isSelected ? styles.selectedDayText : undefined}>
+                          {hour}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              <View style={styles.timeColumn}>
+                <ThemedText type="smallBold" style={styles.timeColumnTitle}>
+                  Minuto
+                </ThemedText>
+                <ScrollView style={styles.timeScroll} contentContainerStyle={styles.timeScrollContent}>
+                  {TIME_MINUTES.map((minute) => {
+                    const isSelected = minute === selectedTime.minute;
+
+                    return (
+                      <Pressable
+                        key={minute}
+                        onPress={() => setTime(selectedTime.hour, minute)}
+                        style={({ pressed }) => [
+                          styles.timeOption,
+                          isSelected && styles.timeOptionActive,
+                          pressed && styles.pressed,
+                        ]}>
+                        <ThemedText
+                          type="smallBold"
+                          style={isSelected ? styles.selectedDayText : undefined}>
+                          {minute}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={() => setIsOpen(false)}
+              style={({ pressed }) => [styles.pickerPrimaryButton, pressed && styles.pressed]}>
+              <ThemedText type="smallBold" style={styles.pickerPrimaryText}>
+                Listo
+              </ThemedText>
+            </Pressable>
+          </ThemedView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -249,7 +445,41 @@ function findItem(options: CatalogItem[], value: string) {
   return options.find((option) => option.id === value);
 }
 
-function SelectField({ disabled, label, options, placeholder, value, onChange }: SelectFieldProps) {
+function getTiposSolicitudOptions(apiOptions: CatalogItem[], user: SigmaUser | null) {
+  if (apiOptions.length > 0 || !user) {
+    return apiOptions;
+  }
+
+  const options: CatalogItem[] = [];
+
+  if (user.permisoTipoContrato) {
+    options.push({ id: 'Contrato', nombre: 'Contrato' });
+  }
+
+  if (user.permisoTipoSolicitud) {
+    options.push({ id: 'Solicitud', nombre: 'Solicitud' });
+  }
+
+  return options;
+}
+
+function isTipoContrato(value: string) {
+  return value.toLowerCase() === 'contrato';
+}
+
+function isTipoSolicitud(value: string) {
+  return value.toLowerCase() === 'solicitud';
+}
+
+function SelectField({
+  disabled,
+  label,
+  options,
+  placeholder,
+  showDetails = true,
+  value,
+  onChange,
+}: SelectFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
   const selected = findItem(options, value);
 
@@ -258,7 +488,7 @@ function SelectField({ disabled, label, options, placeholder, value, onChange }:
       <ThemedText type="smallBold">{label}</ThemedText>
       <Pressable
         disabled={disabled}
-        onPress={() => setIsOpen((open) => !open)}
+        onPress={() => setIsOpen(true)}
         style={({ pressed }) => [
           styles.input,
           styles.selectInput,
@@ -268,45 +498,75 @@ function SelectField({ disabled, label, options, placeholder, value, onChange }:
         <ThemedText themeColor={selected ? 'text' : 'textSecondary'} numberOfLines={1}>
           {selected?.nombre ?? placeholder}
         </ThemedText>
-        <ThemedText themeColor="textSecondary">{isOpen ? '^' : 'v'}</ThemedText>
+        <ThemedText themeColor="textSecondary">v</ThemedText>
       </Pressable>
 
-      {isOpen ? (
-        <ThemedView type="backgroundElement" style={styles.optionList}>
-          {options.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              Sin datos disponibles
-            </ThemedText>
-          ) : (
-            options.map((option) => (
+      <Modal
+        animationType="fade"
+        transparent
+        visible={isOpen}
+        onRequestClose={() => setIsOpen(false)}>
+        <View style={styles.pickerOverlay}>
+          <ThemedView type="backgroundElement" style={styles.selectPickerCard}>
+            <View style={styles.pickerTopBar}>
+              <View style={styles.pickerTitleGroup}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Seleccionar
+                </ThemedText>
+                <ThemedText type="subtitle" numberOfLines={1}>
+                  {label}
+                </ThemedText>
+              </View>
+
               <Pressable
-                key={option.id}
-                onPress={() => {
-                  onChange(option.id);
-                  setIsOpen(false);
-                }}
-                style={({ pressed }) => [
-                  styles.optionRow,
-                  option.id === value && styles.optionRowActive,
-                  pressed && styles.pressed,
-                ]}>
-                <ThemedText type="smallBold">{option.nombre}</ThemedText>
-                {option.detalle ? (
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                    {option.detalle}
-                  </ThemedText>
-                ) : null}
+                onPress={() => setIsOpen(false)}
+                style={({ pressed }) => [styles.pickerIconButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold">x</ThemedText>
               </Pressable>
-            ))
-          )}
-        </ThemedView>
-      ) : null}
+            </View>
+
+            {options.length === 0 ? (
+              <ThemedView type="backgroundSelected" style={styles.emptyOptionBox}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Sin datos disponibles
+                </ThemedText>
+              </ThemedView>
+            ) : (
+              <ScrollView
+                style={styles.selectOptionScroll}
+                contentContainerStyle={styles.selectOptionList}>
+                {options.map((option) => (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => {
+                      onChange(option.id);
+                      setIsOpen(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.optionRow,
+                      option.id === value && styles.optionRowActive,
+                      pressed && styles.pressed,
+                    ]}>
+                    <ThemedText type="smallBold">{option.nombre}</ThemedText>
+                    {showDetails && option.detalle ? (
+                      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                        {option.detalle}
+                      </ThemedText>
+                    ) : null}
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+          </ThemedView>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 export default function CrearSolicitudScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const params = useLocalSearchParams<{ localId?: string | string[] }>();
   const editLocalId = Array.isArray(params.localId) ? params.localId[0] : params.localId;
   const [catalogs, setCatalogs] = useState<SolicitudCatalogs>(EMPTY_CATALOGS);
@@ -338,6 +598,8 @@ export default function CrearSolicitudScreen() {
   const [horas, setHoras] = useState('1');
   const [equipos, setEquipos] = useState<SolicitudEquipoPayload[]>([]);
   const canCreateSolicitud = !!user && (user.permisoAdmin || user.permisoSolicitante);
+  const isContratoType = isTipoContrato(tipoSolicitud);
+  const isSolicitudType = isTipoSolicitud(tipoSolicitud);
 
   useEffect(() => {
     if (!alert.visible) {
@@ -372,7 +634,7 @@ export default function CrearSolicitudScreen() {
       setCatalogs(result.catalogs);
       setCatalogSource(result.source);
       if (!editLocalId) {
-        setTipoSolicitud(result.catalogs.tiposSolicitud[0]?.id ?? '');
+        setTipoSolicitud(getTiposSolicitudOptions(result.catalogs.tiposSolicitud, user)[0]?.id ?? '');
         setAreaId(result.catalogs.areas[0]?.id ?? '');
         setZonaId(result.catalogs.zonas[0]?.id ?? '');
       }
@@ -460,9 +722,24 @@ export default function CrearSolicitudScreen() {
     };
   }, [editLocalId]);
 
+  useEffect(() => {
+    if (isSolicitudType) {
+      setContratoId('');
+      return;
+    }
+
+    if (isContratoType) {
+      setProveedorId('');
+    }
+  }, [isContratoType, isSolicitudType]);
+
   const selectedEquipo = useMemo(
     () => findItem(catalogs.tiposEquipo, selectedEquipoId),
     [catalogs.tiposEquipo, selectedEquipoId],
+  );
+  const tiposSolicitudOptions = useMemo(
+    () => getTiposSolicitudOptions(catalogs.tiposSolicitud, user),
+    [catalogs.tiposSolicitud, user],
   );
   const cantidadValue = Number(cantidad);
   const horasValue = Number(horas);
@@ -535,6 +812,29 @@ export default function CrearSolicitudScreen() {
       };
     }
 
+    const selectedTipoSolicitud = findItem(tiposSolicitudOptions, tipoSolicitud);
+
+    if (!selectedTipoSolicitud) {
+      return {
+        ok: false as const,
+        message: 'Seleccione un tipo de solicitud valido.',
+      };
+    }
+
+    if (isTipoContrato(selectedTipoSolicitud.id) && !contratoId) {
+      return {
+        ok: false as const,
+        message: 'Seleccione el contrato.',
+      };
+    }
+
+    if (isTipoSolicitud(selectedTipoSolicitud.id) && !proveedorId) {
+      return {
+        ok: false as const,
+        message: 'Seleccione el proveedor.',
+      };
+    }
+
     const selectedEquipoLine = buildSelectedEquipoLine();
     const payloadEquipos = selectedEquipoLine ? [...equipos, selectedEquipoLine] : equipos;
 
@@ -546,6 +846,8 @@ export default function CrearSolicitudScreen() {
       };
     }
 
+    const fasesAprobacion = user.fasesAprobacion ?? 0;
+    const estado = fasesAprobacion > 0 ? 1 : 3;
     const payload: CrearSolicitudPayload = {
       usuarioSolicitante: user.nickName,
       actividad: actividad.trim(),
@@ -554,11 +856,13 @@ export default function CrearSolicitudScreen() {
       zonaId,
       areaId,
       comentarioSolicitante: comentarioSolicitante.trim(),
-      tipoSolicitud: tipoSolicitud || 'Normal',
+      estado,
+      fasesAprobacion,
+      tipoSolicitud: selectedTipoSolicitud.id,
       acompActividadId,
       numOC: numOC.trim(),
-      contratoId,
-      proveedorId,
+      contratoId: isTipoContrato(selectedTipoSolicitud.id) ? contratoId : '',
+      proveedorId: isTipoSolicitud(selectedTipoSolicitud.id) ? proveedorId : '',
       descuentoStock: false,
       equipos: payloadEquipos,
     };
@@ -618,6 +922,7 @@ export default function CrearSolicitudScreen() {
           'Solicitud actualizada',
           'Solicitud actualizada correctamente en modo local.',
         );
+        router.replace('/');
         return;
       }
 
@@ -641,6 +946,7 @@ export default function CrearSolicitudScreen() {
 
       if (result.status !== 'error') {
         clearAfterSave(payloadResult.addedSelectedEquipo);
+        router.replace('/');
       }
     } catch (submitError) {
       const errorMessage =
@@ -763,24 +1069,31 @@ export default function CrearSolicitudScreen() {
 
                 <SelectField
                   label="Tipo de solicitud"
-                  options={catalogs.tiposSolicitud}
+                  options={tiposSolicitudOptions}
                   placeholder="Seleccione tipo"
                   value={tipoSolicitud}
                   onChange={setTipoSolicitud}
                 />
+                {tiposSolicitudOptions.length === 0 ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    El usuario no tiene permisos para tipo Contrato o Solicitud en SIGMA.
+                  </ThemedText>
+                ) : null}
 
                 <SelectField
+                  disabled={!isContratoType}
                   label="Contrato"
                   options={catalogs.contratos}
-                  placeholder="Sin contrato"
+                  placeholder={isSolicitudType ? 'No aplica para solicitud' : 'Seleccione contrato'}
                   value={contratoId}
                   onChange={setContratoId}
                 />
 
                 <SelectField
+                  disabled={!isSolicitudType}
                   label="Proveedor"
                   options={catalogs.proveedores}
-                  placeholder="Sin proveedor"
+                  placeholder={isContratoType ? 'No aplica para contrato' : 'Seleccione proveedor'}
                   value={proveedorId}
                   onChange={setProveedorId}
                 />
@@ -789,6 +1102,7 @@ export default function CrearSolicitudScreen() {
                   label="Categoria de actividad"
                   options={catalogs.acompActividades}
                   placeholder="Seleccione categoria"
+                  showDetails={false}
                   value={acompActividadId}
                   onChange={setAcompActividadId}
                 />
@@ -802,14 +1116,11 @@ export default function CrearSolicitudScreen() {
                     />
                   </View>
 
-                  <View style={[styles.field, styles.inlineField]}>
-                    <ThemedText type="smallBold">Hora inicio</ThemedText>
-                    <TextInput
+                  <View style={styles.inlineField}>
+                    <TimeField
+                      label="Hora inicio"
                       value={horaInicio}
-                      onChangeText={setHoraInicio}
-                      placeholder="hh:mm"
-                      placeholderTextColor="#8F959E"
-                      style={styles.input}
+                      onChange={setHoraInicio}
                     />
                   </View>
                 </View>
@@ -970,9 +1281,16 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     padding: Spacing.four,
     alignItems: 'center',
     gap: Spacing.three,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 28,
+    elevation: 4,
   },
   alertIcon: {
     width: 78,
@@ -1020,19 +1338,40 @@ const styles = StyleSheet.create({
   loadingBox: {
     minHeight: 180,
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.three,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 18,
+    elevation: 2,
   },
   restrictedCard: {
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     padding: Spacing.four,
     gap: Spacing.two,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 18,
+    elevation: 2,
   },
   card: {
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     padding: Spacing.three,
     gap: Spacing.three,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 18,
+    elevation: 2,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -1046,11 +1385,11 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 50,
     borderWidth: 1,
-    borderColor: '#343940',
+    borderColor: '#D8DEE8',
     borderRadius: Spacing.two,
     paddingHorizontal: Spacing.three,
-    color: '#FFFFFF',
-    backgroundColor: '#17191C',
+    color: '#111827',
+    backgroundColor: '#FBFCFE',
     fontSize: 16,
   },
   disabledInput: {
@@ -1075,6 +1414,68 @@ const styles = StyleSheet.create({
   optionRowActive: {
     backgroundColor: 'rgba(216, 90, 69, 0.18)',
   },
+  pickerOverlay: {
+    flex: 1,
+    padding: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+  },
+  datePickerCard: {
+    width: '100%',
+    maxWidth: 390,
+    borderRadius: Spacing.two,
+    padding: Spacing.three,
+    gap: Spacing.three,
+  },
+  timePickerCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: Spacing.two,
+    padding: Spacing.three,
+    gap: Spacing.three,
+  },
+  selectPickerCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '78%',
+    borderRadius: Spacing.two,
+    padding: Spacing.three,
+    gap: Spacing.three,
+  },
+  pickerTopBar: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  pickerTitleGroup: {
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.one,
+  },
+  pickerIconButton: {
+    width: 38,
+    height: 38,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF2F7',
+  },
+  selectOptionScroll: {
+    maxHeight: 420,
+  },
+  selectOptionList: {
+    gap: Spacing.one,
+  },
+  emptyOptionBox: {
+    minHeight: 72,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.three,
+  },
   calendar: {
     borderRadius: Spacing.two,
     padding: Spacing.two,
@@ -1093,7 +1494,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: '#EEF2F7',
   },
   calendarTitle: {
     flex: 1,
@@ -1109,17 +1510,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   dayGrid: {
+    gap: Spacing.one,
+  },
+  dayRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: Spacing.one,
   },
   dayButton: {
-    width: `${(100 - 6) / 7}%`,
+    flex: 1,
     aspectRatio: 1,
     borderRadius: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: '#F8FAFC',
   },
   emptyDayButton: {
     backgroundColor: 'transparent',
@@ -1127,8 +1530,65 @@ const styles = StyleSheet.create({
   selectedDayButton: {
     backgroundColor: '#D85A45',
   },
+  todayDayButton: {
+    borderWidth: 1,
+    borderColor: '#D85A45',
+  },
   selectedDayText: {
     color: '#ffffff',
+  },
+  pickerActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  pickerSecondaryButton: {
+    minHeight: 44,
+    flex: 1,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF2F7',
+  },
+  pickerPrimaryButton: {
+    minHeight: 44,
+    flex: 1,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D85A45',
+  },
+  pickerPrimaryText: {
+    color: '#ffffff',
+  },
+  timeColumns: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  timeColumn: {
+    flex: 1,
+    gap: Spacing.two,
+  },
+  timeColumnTitle: {
+    textAlign: 'center',
+  },
+  timeScroll: {
+    maxHeight: 240,
+    borderRadius: Spacing.two,
+    backgroundColor: '#F8FAFC',
+  },
+  timeScrollContent: {
+    padding: Spacing.one,
+    gap: Spacing.one,
+  },
+  timeOption: {
+    minHeight: 40,
+    borderRadius: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeOptionActive: {
+    backgroundColor: '#D85A45',
   },
   readonlyText: {
     minHeight: 44,
@@ -1188,7 +1648,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#4A1E1D',
+    backgroundColor: '#9B1C1C',
   },
   removeButtonText: {
     color: '#ffffff',

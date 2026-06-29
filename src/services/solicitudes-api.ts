@@ -60,24 +60,6 @@ function getNumber(record: Record<string, unknown>, camelName: string, pascalNam
   return undefined;
 }
 
-function getBoolean(record: Record<string, unknown>, camelName: string, pascalName: string) {
-  const value = getField(record, camelName, pascalName);
-
-  if (typeof value === 'boolean') {
-    return value;
-  }
-
-  if (typeof value === 'number') {
-    return value === 1;
-  }
-
-  if (typeof value === 'string') {
-    return value.toLowerCase() === 'true' || value === '1';
-  }
-
-  return false;
-}
-
 function normalizeCatalogItems(rawItems: unknown): CatalogItem[] {
   if (!Array.isArray(rawItems)) {
     return [];
@@ -172,6 +154,18 @@ async function getApiErrorMessage(response: Response) {
   return data?.message ?? data?.MessageDetail ?? data?.Message ?? `SIGMA respondio ${response.status}.`;
 }
 
+function buildSolicitudApiPayload(payload: CrearSolicitudPayload) {
+  const fasesAprobacion = payload.fasesAprobacion ?? 0;
+  const estado = payload.estado ?? (fasesAprobacion > 0 ? 1 : 3);
+
+  return {
+    ...payload,
+    estado,
+    fasesAprobacion,
+    fases: fasesAprobacion,
+  };
+}
+
 async function saveLocalPending(payload: CrearSolicitudPayload, reason: string): Promise<SaveSolicitudResult> {
   try {
     const localId = await savePendingSolicitud(payload, reason);
@@ -249,13 +243,14 @@ export async function loadSolicitudCatalogs(usuario: string): Promise<LoadCatalo
 
 async function createSolicitudInApi(payload: CrearSolicitudPayload) {
   const createPaths = ['solicitudes/crear', 'solicitudes/Crear'];
+  const apiPayload = buildSolicitudApiPayload(payload);
   let lastError = 'No se pudo guardar en SIGMA.';
 
   for (const path of createPaths) {
     const response = await fetchWithTimeout(buildApiRequestUrl(path), {
       method: 'POST',
       headers: await getAuthorizedHeaders(true),
-      body: JSON.stringify(payload),
+      body: JSON.stringify(apiPayload),
     });
 
     if (response.ok) {
@@ -317,7 +312,6 @@ function normalizeRemoteSolicitudes(rawData: unknown): SolicitudListItem[] {
     const zona = getString(record, 'zona', 'Zona');
     const estado = getString(record, 'estado', 'Estado') || 'En SIGMA';
     const fechaRegistro = getString(record, 'fechaRegistro', 'FechaRegistro');
-    const puedeEditar = getBoolean(record, 'puedeEditar', 'PuedeEditar');
 
     solicitudes.push({
       id: `api-${codigo}`,
@@ -329,7 +323,6 @@ function normalizeRemoteSolicitudes(rawData: unknown): SolicitudListItem[] {
       centroCostos,
       zona,
       estado,
-      detalles: puedeEditar ? 'Disponible para editar' : undefined,
     });
   }
 

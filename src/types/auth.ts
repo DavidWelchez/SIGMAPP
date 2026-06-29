@@ -4,6 +4,7 @@ export type SigmaUser = {
   correo: string;
   estado: string;
   proveedor: number;
+  fasesAprobacion: number;
   permisoAdmin: boolean;
   permisoSolicitante: boolean;
   permisoAprobador: boolean;

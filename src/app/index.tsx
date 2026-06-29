@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'expo-router';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -32,6 +41,7 @@ export default function HomeScreen() {
   const [solicitudes, setSolicitudes] = useState<SolicitudListItem[]>([]);
   const [message, setMessage] = useState('Cargando solicitudes...');
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLogoutConfirmVisible, setIsLogoutConfirmVisible] = useState(false);
 
   const loadSolicitudes = useCallback(async () => {
@@ -54,15 +64,27 @@ export default function HomeScreen() {
     }
   }, [user]);
 
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      loadSolicitudes();
-    }, 0);
+  const refreshSolicitudes = useCallback(async () => {
+    setIsRefreshing(true);
 
-    return () => {
-      clearTimeout(timeout);
-    };
+    try {
+      await loadSolicitudes();
+    } finally {
+      setIsRefreshing(false);
+    }
   }, [loadSolicitudes]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const timeout = setTimeout(() => {
+        loadSolicitudes();
+      }, 0);
+
+      return () => {
+        clearTimeout(timeout);
+      };
+    }, [loadSolicitudes]),
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -103,7 +125,16 @@ export default function HomeScreen() {
       </Modal>
 
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={refreshSolicitudes}
+              tintColor="#D85A45"
+              colors={['#D85A45']}
+            />
+          }>
           <ThemedView type="backgroundElement" style={styles.header}>
             <View style={styles.headerTop}>
               <View style={styles.headerActions}>
@@ -119,8 +150,8 @@ export default function HomeScreen() {
                   {isLoading ? (
                     <ActivityIndicator color="#ffffff" />
                   ) : (
-                    <ThemedText type="subtitle" style={styles.refreshIcon}>
-                      {'↻'}
+                    <ThemedText type="subtitle" style={styles.actionIconFallback}>
+                      {'\u21bb'}
                     </ThemedText>
                   )}
                 </Pressable>
@@ -129,9 +160,9 @@ export default function HomeScreen() {
                   onPress={() => setIsLogoutConfirmVisible(true)}
                   accessibilityLabel="Cerrar sesion"
                   style={({ pressed }) => [styles.logoutIconButton, pressed && styles.pressed]}>
-                  <View style={styles.powerIcon}>
-                    <View style={styles.powerIconLine} />
-                  </View>
+                  <ThemedText type="subtitle" style={styles.actionIconFallback}>
+                    {'\u23fb'}
+                  </ThemedText>
                 </Pressable>
               </View>
             </View>
@@ -286,8 +317,15 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     padding: Spacing.four,
     gap: Spacing.three,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.1,
+    shadowRadius: 28,
+    elevation: 4,
   },
   confirmTitle: {
     textAlign: 'center',
@@ -306,7 +344,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: '#EEF2F7',
   },
   confirmLogoutButton: {
     minHeight: 44,
@@ -327,8 +365,15 @@ const styles = StyleSheet.create({
   },
   header: {
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     padding: Spacing.four,
     gap: Spacing.three,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.07,
+    shadowRadius: 24,
+    elevation: 3,
   },
   headerTop: {
     minHeight: 42,
@@ -352,41 +397,28 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   refresh: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(49, 80, 165, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2d3d70',
+    backgroundColor: '#3150A5',
   },
-  refreshIcon: {
+  actionIconFallback: {
     color: '#ffffff',
-    lineHeight: 28,
+    lineHeight: 26,
   },
   logoutIconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(52, 64, 84, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  powerIcon: {
-    width: 18,
-    height: 18,
-    borderWidth: 3,
-    borderTopWidth: 0,
-    borderColor: '#ffffff',
-    borderRadius: 9,
-    alignItems: 'center',
-  },
-  powerIconLine: {
-    position: 'absolute',
-    top: -5,
-    width: 3,
-    height: 11,
-    borderRadius: 2,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#344054',
   },
   actionText: {
     color: '#ffffff',
@@ -397,18 +429,32 @@ const styles = StyleSheet.create({
   emptyState: {
     minHeight: 150,
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     padding: Spacing.four,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.two,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 18,
+    elevation: 2,
   },
   requestList: {
     gap: Spacing.three,
   },
   requestCard: {
     borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: '#D8DEE8',
     padding: Spacing.four,
     gap: Spacing.three,
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 18,
+    elevation: 2,
   },
   localRequestCard: {
     borderWidth: 1,
@@ -464,7 +510,9 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     padding: Spacing.two,
     gap: Spacing.one,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: '#E4E9F2',
+    backgroundColor: '#F7F9FC',
   },
   infoValue: {
     flexShrink: 1,
@@ -484,7 +532,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Spacing.two,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: 'rgba(16, 24, 40, 0.10)',
     paddingTop: Spacing.two,
   },
   editButton: {

@@ -36,6 +36,8 @@ export type CrearSolicitudPayload = {
   zonaId: string;
   areaId: string;
   comentarioSolicitante: string;
+  estado: number;
+  fasesAprobacion: number;
   tipoSolicitud: string;
   acompActividadId: string;
   numOC: string;

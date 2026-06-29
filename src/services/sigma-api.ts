@@ -110,6 +110,25 @@ function getNumber(record: Record<string, unknown>, camelName: string, pascalNam
   return 0;
 }
 
+function getNumberFromAliases(record: Record<string, unknown>, aliases: string[]) {
+  for (const alias of aliases) {
+    const value = record[alias];
+
+    if (typeof value === 'number') {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      const numberValue = Number(value);
+      if (Number.isFinite(numberValue)) {
+        return numberValue;
+      }
+    }
+  }
+
+  return 0;
+}
+
 function getBoolean(record: Record<string, unknown>, camelName: string, pascalName: string) {
   const value = getField(record, camelName, pascalName);
 
@@ -146,6 +165,16 @@ function normalizeSigmaUser(rawUser: unknown): SigmaUser | null {
     correo: getString(record, 'correo', 'Correo'),
     estado: getString(record, 'estado', 'Estado'),
     proveedor: getNumber(record, 'proveedor', 'Proveedor'),
+    fasesAprobacion: getNumberFromAliases(record, [
+      'fasesAprobacion',
+      'fasesAprobación',
+      'FasesAprobacion',
+      'FasesAprobación',
+      'Fases Aprobacion',
+      'Fases Aprobación',
+      'fases',
+      'Fases',
+    ]),
     permisoAdmin: getBoolean(record, 'permisoAdmin', 'PermisoAdmin'),
     permisoSolicitante: getBoolean(record, 'permisoSolicitante', 'PermisoSolicitante'),
     permisoAprobador: getBoolean(record, 'permisoAprobador', 'PermisoAprobador'),

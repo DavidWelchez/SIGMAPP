@@ -74,7 +74,7 @@ export function TabButton({
 }
 
 function TabIcon({ isFocused, name }: { isFocused: boolean; name: TabIconName }) {
-  const tintColor = isFocused ? '#ffffff' : '#B0B4BA';
+  const tintColor = isFocused ? '#ffffff' : '#667085';
 
   if (name === 'create') {
     return <ThemedText style={[styles.plusIcon, { color: tintColor }]}>+</ThemedText>;
@@ -121,7 +121,12 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: '#D8DEE8',
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    elevation: 5,
   },
   actions: {
     flexDirection: 'row',

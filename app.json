@@ -17,7 +17,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.dag_w.sodmineapp"
     },
     "web": {
       "output": "server",
@@ -39,8 +40,12 @@
       "expo-secure-store"
     ],
     "extra": {
-      "sigmappApiBaseUrl": "https://localhost:44310/api",
-      "sigmappApiSecret": "+PF3q3aT4hR0m+svt+WUFZf5LOmsoUEl+7CB1d+w9nA6LG+dTv85ddh1Yo5ghMxs"
+      "sigmappApiBaseUrl": "http://sigma.auraminerals.com:2234/api",
+      "sigmappApiSecret": "+PF3q3aT4hR0m+svt+WUFZf5LOmsoUEl+7CB1d+w9nA6LG+dTv85ddh1Yo5ghMxs",
+      "router": {},
+      "eas": {
+        "projectId": "b5c8d910-e91e-4e90-a898-525fe3819dd7"
+      }
     },
     "experiments": {
       "typedRoutes": true,

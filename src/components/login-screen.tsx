@@ -150,7 +150,7 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#06080B',
+    backgroundColor: '#EEF2F7',
   },
   topPlate: {
     position: 'absolute',
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     right: 0,
     left: 0,
     height: '52%',
-    backgroundColor: '#121A2A',
+    backgroundColor: '#E9EEF7',
   },
   softAccent: {
     position: 'absolute',
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     width: 210,
     height: 210,
     borderRadius: 105,
-    backgroundColor: 'rgba(216, 90, 69, 0.22)',
+    backgroundColor: 'rgba(216, 90, 69, 0.14)',
   },
   safeArea: {
     flex: 1,
@@ -192,8 +192,13 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#313949',
-    backgroundColor: '#1F232B',
+    borderColor: '#D8DEE8',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#101828',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.12,
+    shadowRadius: 30,
+    elevation: 5,
   },
   cardHeader: {
     paddingHorizontal: Spacing.four,
@@ -242,7 +247,7 @@ const styles = StyleSheet.create({
     minHeight: 54,
     paddingHorizontal: Spacing.three,
     fontSize: 16,
-    backgroundColor: '#15191F',
+    backgroundColor: '#FFFFFF',
   },
   message: {
     backgroundColor: '#FFE8E5',
