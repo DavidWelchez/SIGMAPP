@@ -163,6 +163,10 @@ function buildSolicitudApiPayload(payload: CrearSolicitudPayload) {
     estado,
     fasesAprobacion,
     fases: fasesAprobacion,
+    equipos: payload.equipos.map((equipo) => ({
+      ...equipo,
+      operador: Boolean(equipo.operador),
+    })),
   };
 }
 

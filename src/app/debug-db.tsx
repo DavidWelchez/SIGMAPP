@@ -1,4 +1,3 @@
-import * as SQLite from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing, TopNavInset } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { initializeLocalAuthStore } from '@/services/local-auth-store';
+import { LOCAL_DATABASE_NAME, openLocalDatabase } from '@/services/local-database';
 import { initializeSolicitudesStore } from '@/services/solicitudes-store';
 
 type SqliteTable = {
@@ -32,7 +32,6 @@ type CatalogNameRow = {
   catalog: string;
 };
 
-const DATABASE_NAME = 'sigmapp.db';
 const CATALOG_TABLE_NAME = 'solicitud_catalog_items';
 const SENSITIVE_KEYS = new Set(['passwordHash', 'passwordSalt']);
 
@@ -86,7 +85,7 @@ export default function DebugDbScreen() {
     try {
       await initializeLocalAuthStore();
       await initializeSolicitudesStore();
-      const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
+      const db = await openLocalDatabase();
       const quotedTableName = quoteIdentifier(tableName);
       const columns = await db.getAllAsync<SqliteColumn>(`PRAGMA table_info(${quotedTableName})`);
       const rows =
@@ -120,7 +119,7 @@ export default function DebugDbScreen() {
     try {
       await initializeLocalAuthStore();
       await initializeSolicitudesStore();
-      const db = await SQLite.openDatabaseAsync(DATABASE_NAME);
+      const db = await openLocalDatabase();
       const tableRows = await db.getAllAsync<TableNameRow>(
         `
           SELECT name
@@ -223,7 +222,7 @@ export default function DebugDbScreen() {
           <View style={styles.headerText}>
             <ThemedText type="subtitle">Datos locales</ThemedText>
             <ThemedText themeColor="textSecondary">
-              Base {DATABASE_NAME}. Lectura temporal para pruebas.
+              Base {LOCAL_DATABASE_NAME}. Lectura temporal para pruebas.
             </ThemedText>
           </View>
 

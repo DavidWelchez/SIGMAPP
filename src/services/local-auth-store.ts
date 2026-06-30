@@ -1,5 +1,4 @@
-import * as SQLite from 'expo-sqlite';
-
+import { openLocalDatabase } from '@/services/local-database';
 import { createPasswordSalt, hashPassword, verifyPassword } from '@/services/password';
 import type { SigmaUser } from '@/types/auth';
 
@@ -32,8 +31,6 @@ type LocalLoginResult =
   | { ok: true; user: SigmaUser }
   | { ok: false; message: string };
 
-let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
-
 function boolToNumber(value: boolean) {
   return value ? 1 : 0;
 }
@@ -65,16 +62,8 @@ function rowToUser(row: CachedUserRow): SigmaUser {
   };
 }
 
-async function openDatabase() {
-  if (!databasePromise) {
-    databasePromise = SQLite.openDatabaseAsync('sigmapp.db');
-  }
-
-  return databasePromise;
-}
-
 async function ensureCachedUsersColumn(
-  db: SQLite.SQLiteDatabase,
+  db: Awaited<ReturnType<typeof openLocalDatabase>>,
   name: string,
   definition: string,
 ) {
@@ -87,7 +76,7 @@ async function ensureCachedUsersColumn(
 }
 
 export async function initializeLocalAuthStore() {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
 
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
@@ -121,7 +110,7 @@ export async function initializeLocalAuthStore() {
 }
 
 export async function saveAuthenticatedUser(user: SigmaUser, password: string) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const passwordSalt = await createPasswordSalt();
   const passwordHash = await hashPassword(user.nickName, password, passwordSalt);
   const now = new Date().toISOString();
@@ -203,7 +192,7 @@ export async function saveAuthenticatedUser(user: SigmaUser, password: string) {
 }
 
 export async function getCachedUser(nickName: string) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const row = await db.getFirstAsync<CachedUserRow>(
     'SELECT * FROM cached_users WHERE lower(nickName) = lower(?) LIMIT 1',
     [nickName],
@@ -216,7 +205,7 @@ export async function validateLocalCredentials(
   nickName: string,
   password: string,
 ): Promise<LocalLoginResult> {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const row = await db.getFirstAsync<CachedUserRow>(
     'SELECT * FROM cached_users WHERE lower(nickName) = lower(?) LIMIT 1',
     [nickName],

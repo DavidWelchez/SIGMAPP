@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
-import * as SQLite from 'expo-sqlite';
 
+import { openLocalDatabase } from '@/services/local-database';
 import type { CrearSolicitudPayload, SolicitudCatalogs } from '@/types/solicitudes';
 
 type CatalogKey = keyof SolicitudCatalogs;
@@ -45,8 +45,6 @@ const CATALOG_KEYS: CatalogKey[] = [
   'tiposSolicitud',
 ];
 
-let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
-
 function emptyCatalogs(): SolicitudCatalogs {
   return {
     areas: [],
@@ -59,16 +57,8 @@ function emptyCatalogs(): SolicitudCatalogs {
   };
 }
 
-async function openDatabase() {
-  if (!databasePromise) {
-    databasePromise = SQLite.openDatabaseAsync('sigmapp.db');
-  }
-
-  return databasePromise;
-}
-
 export async function initializeSolicitudesStore() {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
 
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
@@ -97,7 +87,7 @@ export async function initializeSolicitudesStore() {
 }
 
 export async function saveCatalogs(catalogs: SolicitudCatalogs) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const now = new Date().toISOString();
 
   await db.withTransactionAsync(async () => {
@@ -135,7 +125,7 @@ export async function saveCatalogs(catalogs: SolicitudCatalogs) {
 }
 
 export async function getLocalCatalogs() {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const catalogs = emptyCatalogs();
   const rows = await db.getAllAsync<CatalogRow>(
     `
@@ -168,7 +158,7 @@ export function hasLocalCatalogData(catalogs: SolicitudCatalogs) {
 }
 
 export async function savePendingSolicitud(payload: CrearSolicitudPayload, lastError?: string) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const now = new Date().toISOString();
   const localId = Crypto.randomUUID();
 
@@ -199,7 +189,7 @@ export async function savePendingSolicitud(payload: CrearSolicitudPayload, lastE
 }
 
 export async function getPendingSolicitudes(usuarioSolicitante: string) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const rows = await db.getAllAsync<PendingSolicitudRow>(
     `
       SELECT localId, usuarioSolicitante, payloadJson, status, createdAt, updatedAt, lastError
@@ -223,7 +213,7 @@ export async function getPendingSolicitudes(usuarioSolicitante: string) {
 }
 
 export async function getPendingSolicitud(localId: string) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   const row = await db.getFirstAsync<PendingSolicitudRow>(
     `
       SELECT localId, usuarioSolicitante, payloadJson, status, createdAt, updatedAt, lastError
@@ -251,7 +241,7 @@ export async function getPendingSolicitud(localId: string) {
 }
 
 export async function updatePendingSolicitudPayload(localId: string, payload: CrearSolicitudPayload) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
 
   await db.runAsync(
     `
@@ -268,12 +258,12 @@ export async function updatePendingSolicitudPayload(localId: string, payload: Cr
 }
 
 export async function deletePendingSolicitud(localId: string) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   await db.runAsync('DELETE FROM pending_solicitudes WHERE localId = ?', [localId]);
 }
 
 export async function updatePendingSolicitudError(localId: string, lastError: string) {
-  const db = await openDatabase();
+  const db = await openLocalDatabase();
   await db.runAsync(
     `
       UPDATE pending_solicitudes

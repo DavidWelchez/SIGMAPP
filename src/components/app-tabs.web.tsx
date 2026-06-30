@@ -76,14 +76,12 @@ export function TabButton({
 function TabIcon({ isFocused, name }: { isFocused: boolean; name: TabIconName }) {
   const tintColor = isFocused ? '#ffffff' : '#667085';
 
-  if (name === 'create') {
-    return <ThemedText style={[styles.plusIcon, { color: tintColor }]}>+</ThemedText>;
-  }
-
   const source =
     name === 'home'
       ? require('@/assets/images/tabIcons/home.png')
-      : require('@/assets/images/tabIcons/explore.png');
+      : name === 'create'
+        ? require('@/assets/images/tabIcons/create.png')
+        : require('@/assets/images/tabIcons/explore.png');
 
   return <Image source={source} style={[styles.tabIconImage, { tintColor }]} />;
 }
@@ -160,11 +158,6 @@ const styles = StyleSheet.create({
     width: 19,
     height: 19,
     resizeMode: 'contain',
-  },
-  plusIcon: {
-    fontSize: 27,
-    lineHeight: 29,
-    fontWeight: '800',
   },
   tabText: {
     fontSize: 12,

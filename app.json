@@ -37,10 +37,11 @@
         }
       ],
       "expo-sqlite",
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/with-android-cleartext-traffic"
     ],
     "extra": {
-      "sigmappApiBaseUrl": "http://sigma.auraminerals.com:2234/api",
+      "sigmappApiBaseUrl": "https://localhost:44310//api",
       "sigmappApiSecret": "+PF3q3aT4hR0m+svt+WUFZf5LOmsoUEl+7CB1d+w9nA6LG+dTv85ddh1Yo5ghMxs",
       "router": {},
       "eas": {

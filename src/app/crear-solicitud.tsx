@@ -596,6 +596,7 @@ export default function CrearSolicitudScreen() {
   const [selectedEquipoId, setSelectedEquipoId] = useState('');
   const [cantidad, setCantidad] = useState('1');
   const [horas, setHoras] = useState('1');
+  const [incluyeOperador, setIncluyeOperador] = useState(false);
   const [equipos, setEquipos] = useState<SolicitudEquipoPayload[]>([]);
   const canCreateSolicitud = !!user && (user.permisoAdmin || user.permisoSolicitante);
   const isContratoType = isTipoContrato(tipoSolicitud);
@@ -693,6 +694,7 @@ export default function CrearSolicitudScreen() {
         setSelectedEquipoId('');
         setCantidad('1');
         setHoras('1');
+        setIncluyeOperador(false);
       } catch (loadError) {
         if (!isMounted) {
           return;
@@ -747,7 +749,6 @@ export default function CrearSolicitudScreen() {
     selectedEquipo && Number.isFinite(cantidadValue) && Number.isFinite(horasValue)
       ? (selectedEquipo.precio ?? 0) * cantidadValue * horasValue
       : 0;
-  const totalCosto = equipos.reduce((total, equipo) => total + equipo.costoEstimado, 0);
   const totalHoras = equipos.reduce((total, equipo) => total + equipo.horasEstimadas, 0);
 
   function buildSelectedEquipoLine() {
@@ -765,7 +766,7 @@ export default function CrearSolicitudScreen() {
       cantidad: cantidadValue,
       horasEstimadas: horasValue,
       costoEstimado: costoPreview,
-      operador: false,
+      operador: incluyeOperador,
     };
   }
 
@@ -781,6 +782,7 @@ export default function CrearSolicitudScreen() {
     setSelectedEquipoId('');
     setCantidad('1');
     setHoras('1');
+    setIncluyeOperador(false);
   }
 
   function buildPayload() {
@@ -1157,9 +1159,6 @@ export default function CrearSolicitudScreen() {
                       {equipos.length} lineas, {totalHoras} horas
                     </ThemedText>
                   </View>
-                  {totalCosto > 0 ? (
-                    <ThemedText type="smallBold">L {totalCosto.toFixed(2)}</ThemedText>
-                  ) : null}
                 </View>
 
                 <SelectField
@@ -1196,14 +1195,18 @@ export default function CrearSolicitudScreen() {
                   </View>
                 </View>
 
-                <ThemedView type="backgroundSelected" style={styles.costPreview}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Costo estimado
-                  </ThemedText>
-                  {costoPreview > 0 ? (
-                    <ThemedText type="smallBold">L {costoPreview.toFixed(2)}</ThemedText>
-                  ) : null}
-                </ThemedView>
+                <Pressable
+                  onPress={() => setIncluyeOperador((current) => !current)}
+                  style={({ pressed }) => [styles.checkboxRow, pressed && styles.pressed]}>
+                  <View style={[styles.checkbox, incluyeOperador && styles.checkboxChecked]}>
+                    {incluyeOperador ? (
+                      <ThemedText type="smallBold" style={styles.checkboxMark}>
+                        X
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                  <ThemedText>Incluye operador</ThemedText>
+                </Pressable>
 
                 <Pressable onPress={addEquipo} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
                   <ThemedText type="smallBold" style={styles.secondaryButtonText}>
@@ -1220,8 +1223,8 @@ export default function CrearSolicitudScreen() {
                       <View style={styles.equipmentText}>
                         <ThemedText type="smallBold">{equipo.tipoEquipoNombre}</ThemedText>
                         <ThemedText type="small" themeColor="textSecondary">
-                          Cant. {equipo.cantidad} - Horas {equipo.horasEstimadas} - L{' '}
-                          {equipo.costoEstimado.toFixed(2)}
+                          Cant. {equipo.cantidad} - Horas {equipo.horasEstimadas} - Operador:{' '}
+                          {equipo.operador ? 'Si' : 'No'}
                         </ThemedText>
                       </View>
                       <Pressable
@@ -1608,14 +1611,31 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
     textAlignVertical: 'top',
   },
-  costPreview: {
-    minHeight: 52,
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
+  checkboxRow: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: Spacing.two,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#98A2B3',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  checkboxChecked: {
+    borderColor: '#2d3d70',
+    backgroundColor: '#2d3d70',
+  },
+  checkboxMark: {
+    color: '#ffffff',
+    fontSize: 13,
+    lineHeight: 16,
   },
   secondaryButton: {
     minHeight: 46,

@@ -14,17 +14,32 @@ export default function AppTabs() {
   return (
     <NativeTabs
       backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      iconColor={{ default: '#7C8494', selected: '#2d3d70' }}
+      indicatorColor="#FFFFFF"
+      labelStyle={{
+        default: { color: '#7C8494' },
+        selected: { color: '#111827' },
+      }}
+      tintColor="#2d3d70">
       <NativeTabs.Trigger name="index">
         <Label>Inicio</Label>
-        <Icon src={require('@/assets/images/tabIcons/home.png')} />
+        <Icon
+          src={{
+            default: require('@/assets/images/tabIcons/home-default.png'),
+            selected: require('@/assets/images/tabIcons/home-selected.png'),
+          }}
+        />
       </NativeTabs.Trigger>
 
       {canCreateSolicitud ? (
         <NativeTabs.Trigger name="crear-solicitud">
           <Label>Crear</Label>
-          <Icon src={require('@/assets/images/tabIcons/home.png')} />
+          <Icon
+            src={{
+              default: require('@/assets/images/tabIcons/create-default.png'),
+              selected: require('@/assets/images/tabIcons/create-selected.png'),
+            }}
+          />
         </NativeTabs.Trigger>
       ) : null}
 

@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -139,30 +140,13 @@ export default function HomeScreen() {
             <View style={styles.headerTop}>
               <View style={styles.headerActions}>
                 <Pressable
-                  disabled={isLoading}
-                  onPress={loadSolicitudes}
-                  accessibilityLabel="Refrescar solicitudes"
-                  style={({ pressed }) => [
-                    styles.refresh,
-                    pressed && styles.pressed,
-                    isLoading && styles.disabled,
-                  ]}>
-                  {isLoading ? (
-                    <ActivityIndicator color="#ffffff" />
-                  ) : (
-                    <ThemedText type="subtitle" style={styles.actionIconFallback}>
-                      {'\u21bb'}
-                    </ThemedText>
-                  )}
-                </Pressable>
-
-                <Pressable
                   onPress={() => setIsLogoutConfirmVisible(true)}
                   accessibilityLabel="Cerrar sesion"
                   style={({ pressed }) => [styles.logoutIconButton, pressed && styles.pressed]}>
-                  <ThemedText type="subtitle" style={styles.actionIconFallback}>
-                    {'\u23fb'}
-                  </ThemedText>
+                  <Image
+                    source={require('@/assets/images/tabIcons/logout.png')}
+                    style={styles.logoutIcon}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -396,20 +380,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  refresh: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(49, 80, 165, 0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#3150A5',
-  },
-  actionIconFallback: {
-    color: '#ffffff',
-    lineHeight: 26,
-  },
   logoutIconButton: {
     width: 44,
     height: 44,
@@ -420,11 +390,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#344054',
   },
+  logoutIcon: {
+    width: 23,
+    height: 23,
+    resizeMode: 'contain',
+    tintColor: '#ffffff',
+  },
   actionText: {
     color: '#ffffff',
-  },
-  disabled: {
-    opacity: 0.7,
   },
   emptyState: {
     minHeight: 150,
