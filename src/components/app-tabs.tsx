@@ -1,8 +1,20 @@
-import { Icon, Label, NativeTabs } from 'expo-router/unstable-native-tabs';
-import { useColorScheme } from 'react-native';
+import { Tabs } from 'expo-router';
+import { Image, StyleSheet, View, useColorScheme } from 'react-native';
+import type { ImageSourcePropType } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+
+type TabIconName = 'home' | 'create' | 'user' | 'local';
+
+const TAB_ICON_SIZE = 24;
+
+const tabIcons: Record<TabIconName, ImageSourcePropType> = {
+  home: require('@/assets/images/tabIcons/home.png'),
+  create: require('@/assets/images/tabIcons/create.png'),
+  user: require('@/assets/images/tabIcons/explore.png'),
+  local: require('@/assets/images/tabIcons/explore.png'),
+};
 
 export default function AppTabs() {
   const { user } = useAuth();
@@ -12,50 +24,91 @@ export default function AppTabs() {
   const canCreateSolicitud = isAdmin || !!user?.permisoSolicitante;
 
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      iconColor={{ default: '#7C8494', selected: '#2d3d70' }}
-      indicatorColor="#FFFFFF"
-      labelStyle={{
-        default: { color: '#7C8494' },
-        selected: { color: '#111827' },
-      }}
-      tintColor="#2d3d70">
-      <NativeTabs.Trigger name="index">
-        <Label>Inicio</Label>
-        <Icon
-          src={{
-            default: require('@/assets/images/tabIcons/home-default.png'),
-            selected: require('@/assets/images/tabIcons/home-selected.png'),
-          }}
-        />
-      </NativeTabs.Trigger>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: '#111827',
+        tabBarInactiveTintColor: '#7C8494',
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarStyle: [styles.tabBar, { backgroundColor: colors.background }],
+        tabBarItemStyle: styles.tabBarItem,
+      }}>
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Inicio',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} name="home" />,
+        }}
+      />
 
-      {canCreateSolicitud ? (
-        <NativeTabs.Trigger name="crear-solicitud">
-          <Label>Crear</Label>
-          <Icon
-            src={{
-              default: require('@/assets/images/tabIcons/create-default.png'),
-              selected: require('@/assets/images/tabIcons/create-selected.png'),
-            }}
-          />
-        </NativeTabs.Trigger>
-      ) : null}
+      <Tabs.Screen
+        name="crear-solicitud"
+        options={{
+          href: canCreateSolicitud ? '/crear-solicitud' : null,
+          title: 'Crear',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} name="create" />,
+        }}
+      />
 
-      {isAdmin ? (
-        <NativeTabs.Trigger name="explore">
-          <Label>Usuario</Label>
-          <Icon src={require('@/assets/images/tabIcons/explore.png')} />
-        </NativeTabs.Trigger>
-      ) : null}
+      <Tabs.Screen
+        name="explore"
+        options={{
+          href: isAdmin ? '/explore' : null,
+          title: 'Usuario',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} name="user" />,
+        }}
+      />
 
-      {isAdmin ? (
-        <NativeTabs.Trigger name="debug-db">
-          <Label>Local</Label>
-          <Icon src={require('@/assets/images/tabIcons/explore.png')} />
-        </NativeTabs.Trigger>
-      ) : null}
-    </NativeTabs>
+      <Tabs.Screen
+        name="debug-db"
+        options={{
+          href: isAdmin ? '/debug-db' : null,
+          title: 'Local',
+          tabBarIcon: ({ focused }) => <TabIcon focused={focused} name="local" />,
+        }}
+      />
+    </Tabs>
   );
 }
+
+function TabIcon({ focused, name }: { focused: boolean; name: TabIconName }) {
+  const tintColor = focused ? '#2d3d70' : '#7C8494';
+
+  return (
+    <View style={[styles.iconWrap, focused && styles.iconWrapFocused]}>
+      <Image source={tabIcons[name]} style={[styles.icon, { tintColor }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabBar: {
+    height: 84,
+    borderTopWidth: 0,
+    elevation: 0,
+    shadowOpacity: 0,
+  },
+  tabBarItem: {
+    paddingTop: 10,
+    paddingBottom: 8,
+  },
+  tabLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  iconWrap: {
+    width: 76,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 18,
+  },
+  iconWrapFocused: {
+    backgroundColor: '#FFFFFF',
+  },
+  icon: {
+    width: TAB_ICON_SIZE,
+    height: TAB_ICON_SIZE,
+    resizeMode: 'contain',
+  },
+});
